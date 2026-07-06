@@ -16,6 +16,9 @@ import java.util.List;
 @Builder
 public class CreatePostRequest {
 
+    @NotBlank(message = "Post type is required")
+    private String postType;
+
     @NotBlank(message = "Title is required")
     private String title;
 
@@ -23,7 +26,7 @@ public class CreatePostRequest {
     private String body;
 
     @NotEmpty(message = "At least one tag must be selected")
-    private List<String> tags;
+    private List<Integer> tags;
 
     private MultipartFile image;
 }
