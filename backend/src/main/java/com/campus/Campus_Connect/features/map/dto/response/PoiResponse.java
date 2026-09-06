@@ -24,4 +24,6 @@ public class PoiResponse {
     private String iconType;
 
     private String visibility;
+
+    private Integer priority;
 }
