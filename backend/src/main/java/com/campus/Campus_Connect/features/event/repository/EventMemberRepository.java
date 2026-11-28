@@ -54,16 +54,4 @@ public interface EventMemberRepository extends JpaRepository<EventMember, EventM
             @Param("userId") Integer userId
     );
 
-    @Query("""
-    SELECT em.event
-    FROM EventMember em
-    WHERE em.user.id = :userId
-      AND em.role IN (
-          com.campus.Campus_Connect.features.event.entity.enums.EventMemberRole.CREATOR,
-          com.campus.Campus_Connect.features.event.entity.enums.EventMemberRole.ADMIN
-      )
-""")
-    List<Event> findManagedEvents(
-            @Param("userId") Integer userId
-    );
 }

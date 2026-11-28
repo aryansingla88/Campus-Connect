@@ -86,9 +86,9 @@ public final class AccountRolePolicy {
     private static boolean isEventRead(String method, String path) {
         if (!"GET".equals(method)) return false;
         if (path.equals("/event-categories") || path.startsWith("/event-categories/")) return true;
-        return path.equals("/events") || path.equals("/events/feed") ||
-                path.equals("/events/mine") || path.equals("/events/shared") ||
-                path.equals("/events/managed") || path.matches("/events/\\d+");
+        return path.equals("/events") || path.equals("/events/mine") ||
+                path.equals("/events/mine/available-for-post") ||
+                path.equals("/events/shared");
     }
 
     private static boolean isPlatformEventWrite(String method, String path) {

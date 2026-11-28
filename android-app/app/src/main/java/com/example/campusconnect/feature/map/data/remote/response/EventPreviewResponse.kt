@@ -1,5 +1,7 @@
 package com.example.campusconnect.feature.map.data.remote.response
 
+import com.example.campusconnect.feature.metadata.eventcategories.remote.EventCategoryResponse
+
 data class EventPreviewResponse(
     val id: Int,
     val title: String,

@@ -16,6 +16,7 @@ import com.example.campusconnect.feature.events.data.repo.ApiEventRepository
 import com.example.campusconnect.feature.events.data.repo.EventRepository
 import com.example.campusconnect.feature.events.model.Event
 import com.example.campusconnect.feature.events.model.EventFilter
+import com.example.campusconnect.feature.events.model.EventListPresentation
 import com.example.campusconnect.feature.events.model.EventHistoryItem
 import com.example.campusconnect.feature.events.model.EventUiState
 import com.example.campusconnect.feature.events.model.MedalAward
@@ -76,8 +77,7 @@ class EventViewModel(application: Application) : AndroidViewModel(application) {
     private val _uiState = MutableStateFlow(EventUiState())
     val uiState: StateFlow<EventUiState> = _uiState
 
-    private val _events = MutableStateFlow<List<Event>>(emptyList())
-    val events: StateFlow<List<Event>> = _events
+    private val _myEvents = MutableStateFlow<List<Event>>(emptyList())
 
     private val _sharedEvents = MutableStateFlow<List<Event>>(emptyList())
 
@@ -137,32 +137,11 @@ class EventViewModel(application: Application) : AndroidViewModel(application) {
 
     val displayedEvents: StateFlow<List<Event>> =
         combine(
-            _events,
+            _myEvents,
             _sharedEvents,
-            _currentUserId,
             _eventFilter
-        ) { events, sharedEvents, currentUserId, filter ->
-            when (filter) {
-
-                EventFilter.ALL -> {
-                    val ownedEvents = currentUserId?.let { userId ->
-                        events.filter { it.createdBy == userId }
-                    }.orEmpty()
-
-                    (ownedEvents + sharedEvents).distinctBy { it.id }
-                }
-
-                EventFilter.SELF ->
-                    currentUserId?.let { userId ->
-                        events.filter {
-                            it.createdBy == userId
-                        }
-                    } ?: emptyList()
-
-                EventFilter.SHARED ->
-                    sharedEvents
-            }
-
+        ) { myEvents, sharedEvents, filter ->
+            EventListPresentation.display(myEvents, sharedEvents, filter)
         }.stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5000),
@@ -338,27 +317,27 @@ class EventViewModel(application: Application) : AndroidViewModel(application) {
 
     val searchResults = _searchResults
 
-    private fun loadEvents() {
+    private fun loadMyEvents() {
         viewModelScope.launch {
 
             val result =
-                repository.getEvents()
+                repository.getMyEvents()
 
-            result.onSuccess { events ->
+            result.onSuccess { myEvents ->
 
                 println(
-                    "EVENT API SUCCESS: ${events.size} events"
+                    "MY EVENTS API SUCCESS: ${myEvents.size} events"
                 )
 
-                _events.value = events
+                _myEvents.value = myEvents
 
             }.onFailure { error ->
 
                 println(
-                    "EVENT API ERROR: ${error.message}"
+                    "MY EVENTS API ERROR: ${error.message}"
                 )
 
-                _events.value = emptyList()
+                _myEvents.value = emptyList()
             }
         }
     }
@@ -593,7 +572,7 @@ class EventViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
 
             loadCurrentUser()
-            loadEvents()
+            loadMyEvents()
             loadSharedEvents()
 
             try {
@@ -752,8 +731,8 @@ class EventViewModel(application: Application) : AndroidViewModel(application) {
 
                 println("UPDATE EVENT SUCCESS: $id")
 
-                _events.value =
-                    repository.getEvents()
+                _myEvents.value =
+                    repository.getMyEvents()
                         .getOrDefault(emptyList())
 
                 _uiState.value = EventUiState(success = true)
@@ -792,8 +771,8 @@ class EventViewModel(application: Application) : AndroidViewModel(application) {
 
             if (result.isSuccess) {
 
-                _events.value =
-                    repository.getEvents()
+                _myEvents.value =
+                    repository.getMyEvents()
                         .getOrDefault(emptyList())
 
                 _deleteSuccess.value = true
@@ -973,9 +952,9 @@ class EventViewModel(application: Application) : AndroidViewModel(application) {
             )
 
             result.onSuccess {
-                repository.getEvents()
+                repository.getMyEvents()
                     .onSuccess { events ->
-                        _events.value = events
+                        _myEvents.value = events
                     }
                     .onFailure { error ->
                         println("EVENT REFRESH ERROR: ${error.message}")

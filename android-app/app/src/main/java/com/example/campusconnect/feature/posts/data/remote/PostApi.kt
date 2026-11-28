@@ -16,7 +16,6 @@ import com.example.campusconnect.feature.posts.models.CommentDeleteResponse
 import com.example.campusconnect.feature.posts.models.PostTag
 import com.example.campusconnect.feature.posts.models.PostTagCount
 import com.example.campusconnect.feature.posts.models.PostEvent
-import com.example.campusconnect.feature.posts.models.PostEventCategory
 
 import com.example.campusconnect.feature.posts.data.remote.request.CreateCommentRequest
 import com.example.campusconnect.feature.posts.data.remote.request.UpdateCommentRequest
@@ -47,11 +46,8 @@ interface PostsApi {
     suspend fun getGeneralTagCounts():
             Response<ApiResponse<List<PostTagCount>>>
 
-    @GET("events/mine")
-    suspend fun getMyEvents(): Response<ApiResponse<List<PostEvent>>>
-
-    @GET("event-categories")
-    suspend fun getEventCategories(): Response<ApiResponse<List<PostEventCategory>>>
+    @GET("events/mine/available-for-post")
+    suspend fun getEventsAvailableForPost(): Response<ApiResponse<List<PostEvent>>>
 
     @GET("posts/events")
     suspend fun getEventPosts(

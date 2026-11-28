@@ -333,7 +333,7 @@ class FeedViewModel(
     suspend fun getPost(postId: Int): Result<Post> = repository.getPost(postId)
     suspend fun getTags(): Result<List<PostTag>> = repository.getTags()
     suspend fun getGeneralTagCounts(): Result<List<PostTagCount>> = repository.getGeneralTagCounts()
-    suspend fun getMyEvents() = repository.getMyEvents()
+    suspend fun getEventsAvailableForPost() = repository.getEventsAvailableForPost()
     suspend fun getEventCategories(): Result<List<PostEventCategory>> = repository.getEventCategories()
     suspend fun getEventPosts(query: String? = null) = repository.getEventPosts(query)
     suspend fun createPost(title: String, body: String, tags: List<PostTag>, image: Uri?, eventId: Int? = null, eventCategoryId: Int? = null, visibilityConfiguration: VisibilityApiConfiguration = VisibilityApiConfiguration(VisibilityScope.PUBLIC)): Result<Post> = repository.createPost(title, body, tags, image, eventId, eventCategoryId, visibilityConfiguration)

@@ -29,7 +29,11 @@ class AccountRolePolicyTest {
     @Test
     void teacherCanReadMapAndEventsButCannotAccessStudentFeatures() {
         assertTrue(AccountRolePolicy.canAccess(User.Role.TEACHER, "GET", "/map/poi"));
-        assertTrue(AccountRolePolicy.canAccess(User.Role.TEACHER, "GET", "/events/22"));
+        assertTrue(AccountRolePolicy.canAccess(User.Role.TEACHER, "GET", "/events/mine"));
+        assertTrue(AccountRolePolicy.canAccess(
+                User.Role.TEACHER, "GET", "/events/mine/available-for-post"
+        ));
+        assertFalse(AccountRolePolicy.canAccess(User.Role.TEACHER, "GET", "/events/22"));
         assertTrue(AccountRolePolicy.canAccess(User.Role.TEACHER, "GET", "/event-categories"));
         assertTrue(AccountRolePolicy.canAccess(User.Role.TEACHER, "PATCH", "/map/presence/me"));
         assertFalse(AccountRolePolicy.canAccess(User.Role.TEACHER, "GET", "/auth/me"));

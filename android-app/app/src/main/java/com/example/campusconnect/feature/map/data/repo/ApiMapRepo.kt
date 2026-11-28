@@ -7,6 +7,7 @@ import com.example.campusconnect.feature.map.data.mapper.MapPoiMapper
 import com.example.campusconnect.feature.map.data.mapper.MapUserMapper
 import com.example.campusconnect.feature.map.data.remote.MapApi
 import com.example.campusconnect.feature.map.data.remote.request.UpdatePresenceRequest
+import com.example.campusconnect.feature.metadata.eventcategories.remote.EventCategoryApi
 import com.example.campusconnect.feature.map.mapengine.model.MarkerType
 import com.example.campusconnect.feature.map.model.EventFilter
 import com.example.campusconnect.feature.map.model.MapEventInfo
@@ -23,7 +24,8 @@ import kotlinx.coroutines.coroutineScope
 class ApiMapRepo(
     private val api: MapApi = RetrofitClient.mapApi,
     private val courseRepository: CourseRepository,
-    private val poiRepository: PoiRepository
+    private val poiRepository: PoiRepository,
+    private val eventCategoryApi: EventCategoryApi = RetrofitClient.eventCategoryApi
 ) : MapRepo {
 
     override suspend fun getMarkers(
@@ -256,12 +258,13 @@ class ApiMapRepo(
 
     override suspend fun getEventCategories(): Result<List<EventFilter>> =
         runCatching {
-            val response = api.getEventCategories()
+            val response = eventCategoryApi.getEventCategories()
+            val body = response.body()
 
             requireData(
-                response.success,
-                response.message,
-                response.data,
+                response.isSuccessful && body?.success == true,
+                body?.message,
+                body?.data,
                 "Unable to load event categories"
             ).map(MapEventMapper::toFilter)
         }

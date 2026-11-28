@@ -1,6 +1,5 @@
 package com.example.campusconnect.feature.map.data.mapper
 
-import com.example.campusconnect.feature.map.data.remote.response.EventCategoryResponse
 import com.example.campusconnect.feature.map.data.remote.response.EventHostResponse
 import com.example.campusconnect.feature.map.data.remote.response.EventMarkerResponse
 import com.example.campusconnect.feature.map.data.remote.response.EventPreviewResponse
@@ -8,6 +7,7 @@ import com.example.campusconnect.feature.map.model.EventFilter
 import com.example.campusconnect.feature.map.model.EventMarkerData
 import com.example.campusconnect.feature.map.model.HostInfo
 import com.example.campusconnect.feature.map.model.MapEventInfo
+import com.example.campusconnect.feature.metadata.eventcategories.remote.EventCategoryResponse
 
 object MapEventMapper {
     /** Returns null when an event has no usable geographic location. */

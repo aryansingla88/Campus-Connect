@@ -193,7 +193,7 @@ fun CreatePostScreen(
             isLoadingEvents = true
             eventLoadError = null
             if (editPostId == null) {
-                viewModel.getMyEvents()
+                viewModel.getEventsAvailableForPost()
                     .onSuccess { myEvents = it }
                     .onFailure { eventLoadError = it.message ?: "Failed to load your events." }
             }
