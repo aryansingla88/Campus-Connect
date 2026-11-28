@@ -1,8 +1,8 @@
 package com.example.campusconnect.feature.map.data.mapper
 
-import com.example.campusconnect.feature.map.data.remote.response.EventCategoryResponse
 import com.example.campusconnect.feature.map.data.remote.response.EventHostResponse
 import com.example.campusconnect.feature.map.data.remote.response.EventPreviewResponse
+import com.example.campusconnect.feature.metadata.eventcategories.remote.EventCategoryResponse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

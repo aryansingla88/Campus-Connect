@@ -19,18 +19,6 @@ public class EventController {
 
     private final EventService eventService;
 
-    @GetMapping
-    public ApiResponse<List<EventResponse>> getEvents() {
-        return eventService.getEvents();
-    }
-
-    @GetMapping("/{eventId}")
-    public ApiResponse<EventResponse> getEvent(
-            @PathVariable Integer eventId
-    ) {
-        return eventService.getEvent(eventId);
-    }
-
     @PostMapping(consumes = "multipart/form-data")
     public ApiResponse<EventResponse> createEvent(
             @Valid
@@ -69,6 +57,11 @@ public class EventController {
         return eventService.getMyEvents();
     }
 
+    @GetMapping("/mine/available-for-post")
+    public ApiResponse<List<EventResponse>> getMyEventsAvailableForPost() {
+        return eventService.getMyEventsAvailableForPost();
+    }
+
     // GET /events/shared
     // Events where current user is ADMIN
     @GetMapping("/shared")
@@ -76,18 +69,4 @@ public class EventController {
         return eventService.getSharedEvents();
     }
 
-    // GET /events/managed
-    // Events where current user is CREATOR or ADMIN
-    @GetMapping("/managed")
-    public ApiResponse<List<EventResponse>> getManagedEvents() {
-        return eventService.getManagedEvents();
-    }
-
-
-    // GET /api/events/feed
-    @GetMapping("/feed")
-    public ApiResponse<List<EventResponse>> getEventFeed() {
-        // Sirf data fetch aur return, zero processing!
-        return eventService.getEventFeed();
-    }
 }

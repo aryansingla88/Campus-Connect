@@ -62,10 +62,6 @@ public class EventPermissionService {
         return member;
     }
 
-    public boolean isCreator(Integer eventId) {
-        return getCurrentMember(eventId).getRole() == EventMemberRole.CREATOR;
-    }
-
     public EventMember getMember(
             Integer eventId,
             Integer userId

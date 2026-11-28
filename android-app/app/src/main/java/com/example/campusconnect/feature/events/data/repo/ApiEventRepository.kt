@@ -24,25 +24,6 @@ class ApiEventRepository(
 
 ) : EventRepository {
 
-    override suspend fun getEvents(): Result<List<Event>> {
-        return try {
-            val response = api.getEvents()
-
-            if (response.isSuccessful) {
-                Result.success(
-                    response.body()?.data?.map { it.toEvent() } ?: emptyList()
-                )
-            } else {
-                Result.failure(
-                    Exception("Failed to get events: ${response.code()}")
-                )
-            }
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
-
     override suspend fun getEvent(
         eventId: Int
     ): Result<Event> {
@@ -103,25 +84,6 @@ class ApiEventRepository(
             Result.failure(e)
         }
     }
-
-    override suspend fun getManagedEvents(): Result<List<Event>> {
-        return try {
-            val response = api.getManagedEvents()
-
-            if (response.isSuccessful) {
-                Result.success(
-                    response.body()?.data?.map { it.toEvent() } ?: emptyList()
-                )
-            } else {
-                Result.failure(
-                    Exception("Failed to get managed events: ${response.code()}")
-                )
-            }
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
 
     override suspend fun getEventFeed(): Result<List<Event>> = TODO()
 

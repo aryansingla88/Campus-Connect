@@ -11,9 +11,6 @@ interface EventCategoryDao {
     @Query("SELECT * FROM event_categories ORDER BY name ASC")
     suspend fun getAllEventCategories(): List<EventCategoryEntity>
 
-    @Query("SELECT * FROM event_categories WHERE id = :id")
-    suspend fun getEventCategoryById(id: Int): EventCategoryEntity?
-
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertEventCategories(
         categories: List<EventCategoryEntity>

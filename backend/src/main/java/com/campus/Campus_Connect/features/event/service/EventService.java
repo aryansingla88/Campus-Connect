@@ -9,12 +9,6 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 
 public interface EventService {
-    // Get pre-sorted event feed
-    ApiResponse<List<EventResponse>> getEventFeed();
-    ApiResponse<List<EventResponse>> getEvents();
-
-    ApiResponse<EventResponse> getEvent(Integer eventId);
-
     ApiResponse<EventResponse> createEvent(
             CreateEventRequest request,
             MultipartFile poster
@@ -32,8 +26,8 @@ public interface EventService {
 
     ApiResponse<List<EventResponse>> getMyEvents();
 
-    ApiResponse<List<EventResponse>> getSharedEvents();
+    ApiResponse<List<EventResponse>> getMyEventsAvailableForPost();
 
-    ApiResponse<List<EventResponse>> getManagedEvents();
+    ApiResponse<List<EventResponse>> getSharedEvents();
 
 }

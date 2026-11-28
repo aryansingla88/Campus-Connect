@@ -7,6 +7,7 @@ import com.example.campusconnect.CampusConnectApplication
 
 import com.example.campusconnect.core.utils.Image.ImageConverter
 import com.example.campusconnect.core.network.RetrofitClient
+import com.example.campusconnect.feature.metadata.eventcategories.remote.EventCategoryApi
 
 import com.example.campusconnect.feature.posts.data.remote.PostsApi
 import com.example.campusconnect.feature.posts.data.remote.PostApiErrorParser
@@ -28,7 +29,8 @@ import kotlinx.coroutines.CancellationException
 
 class ApiPostsRepository(
     private val context: Context = CampusConnectApplication.instance,
-    private val api: PostsApi = RetrofitClient.postsApi
+    private val api: PostsApi = RetrofitClient.postsApi,
+    private val eventCategoryApi: EventCategoryApi = RetrofitClient.eventCategoryApi
 ) : PostsRepository {
 
     // Feed -------------------------------------------------------------
@@ -130,8 +132,8 @@ class ApiPostsRepository(
         }
     }
 
-    override suspend fun getMyEvents(): Result<List<PostEvent>> = try {
-        val response = api.getMyEvents()
+    override suspend fun getEventsAvailableForPost(): Result<List<PostEvent>> = try {
+        val response = api.getEventsAvailableForPost()
         val body = response.body()
         val events = body?.data
         when {
@@ -160,9 +162,11 @@ class ApiPostsRepository(
     }
 
     override suspend fun getEventCategories(): Result<List<PostEventCategory>> = try {
-        val response = api.getEventCategories()
+        val response = eventCategoryApi.getEventCategories()
         val categories = response.body()?.data
-        if (response.isSuccessful && categories != null) Result.success(categories)
+        if (response.isSuccessful && categories != null) {
+            Result.success(categories.map { PostEventCategory(it.id, it.name) })
+        }
         else Result.failure(Exception(response.body()?.message ?: PostApiErrorParser.message(response)))
     } catch (error: Exception) {
         Result.failure(error)

@@ -19,6 +19,7 @@ import com.campus.Campus_Connect.features.post.dto.response.EventPostResponse;
 import com.campus.Campus_Connect.features.post.entity.*;
 import com.campus.Campus_Connect.features.event.entity.Event;
 import com.campus.Campus_Connect.features.event.entity.EventCategory;
+import com.campus.Campus_Connect.features.event.entity.enums.VisibilityType;
 import com.campus.Campus_Connect.features.event.repository.EventCategoryRepository;
 import com.campus.Campus_Connect.features.club.repository.ClubRepository;
 import com.campus.Campus_Connect.features.post.exception.PostNotFoundException;
@@ -306,6 +307,7 @@ public class PostServiceImpl implements PostService {
             if (!selectedEvent.getCreator().getId().equals(SecurityUtils.getCurrentUserId())) {
                 throw new ForbiddenException("You can only publish an event post for an event you created.");
             }
+            validatePublicEventAssociation(selectedEvent);
             if (postRepository.existsByEventIdAndDeletedAtIsNull(selectedEvent.getId())) {
                 throw new BadRequestException("This event already has a post.");
             }
@@ -402,6 +404,12 @@ public class PostServiceImpl implements PostService {
                 SecurityUtils.getCurrentUserId(),
                 commentRepository.countByPost(savedPost)
         );
+    }
+
+    static void validatePublicEventAssociation(Event event) {
+        if (event.getVisibilityType() != VisibilityType.PUBLIC) {
+            throw new BadRequestException("Only public events can be associated with posts.");
+        }
     }
 
     private void populateEventDetails(PostResponse response, Event event) {

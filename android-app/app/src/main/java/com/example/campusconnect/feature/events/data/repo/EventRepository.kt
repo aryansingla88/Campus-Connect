@@ -15,8 +15,6 @@ interface EventRepository {
 
     // Events -------------------------------------------------------------
 
-    suspend fun getEvents(): Result<List<Event>>
-
     suspend fun getEvent(
         eventId: Int
     ): Result<Event>
@@ -41,8 +39,6 @@ interface EventRepository {
     suspend fun getMyEvents(): Result<List<Event>>
 
     suspend fun getSharedEvents(): Result<List<Event>>
-
-    suspend fun getManagedEvents(): Result<List<Event>>
 
     suspend fun getEventHistory(): Result<EventHistoryResponse>
 

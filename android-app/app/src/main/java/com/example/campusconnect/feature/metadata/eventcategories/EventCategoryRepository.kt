@@ -19,14 +19,6 @@ class EventCategoryRepository(
             .map { it.toEventCategory() }
     }
 
-    suspend fun getEventCategoryById(id: Int): EventCategory? {
-        ensureEventCategoriesCached()
-
-        return eventCategoryDao
-            .getEventCategoryById(id)
-            ?.toEventCategory()
-    }
-
     suspend fun refreshEventCategories(): Result<Unit> {
         return try {
             val response = eventCategoryApi.getEventCategories()

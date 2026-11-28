@@ -1,7 +1,6 @@
 package com.example.campusconnect.feature.map.data.remote
 
 import com.example.campusconnect.core.network.ApiResponse
-import com.example.campusconnect.feature.map.data.remote.response.EventCategoryResponse
 import com.example.campusconnect.feature.map.data.remote.response.EventMarkerResponse
 import com.example.campusconnect.feature.map.data.remote.response.EventPreviewResponse
 import com.example.campusconnect.feature.map.data.remote.response.PoiResponse
@@ -72,14 +71,6 @@ interface MapApi {
         @Path("eventId") eventId: Int
     ): ApiResponse<Unit>
 
-
-    // Categories ---------------------------------------------------------------
-
-    @GET("event-categories")
-    suspend fun getEventCategories(): ApiResponse<List<EventCategoryResponse>>
-
-    @GET("shop-categories")
-    suspend fun getShopCategories(): ApiResponse<List<EventCategoryResponse>>
 
     // ---------------------------------------------------------
 // Presence APIs

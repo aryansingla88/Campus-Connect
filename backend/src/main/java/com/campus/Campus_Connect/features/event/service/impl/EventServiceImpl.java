@@ -9,6 +9,7 @@ import com.campus.Campus_Connect.features.event.dto.request.UpdateEventRequest;
 import com.campus.Campus_Connect.features.event.dto.response.EventResponse;
 import com.campus.Campus_Connect.features.event.entity.*;
 import com.campus.Campus_Connect.features.event.entity.enums.EventMemberRole;
+import com.campus.Campus_Connect.features.event.entity.enums.VisibilityType;
 import com.campus.Campus_Connect.features.event.mapper.EventMapper;
 import com.campus.Campus_Connect.features.event.repository.EventCategoryRepository;
 import com.campus.Campus_Connect.features.event.repository.EventMemberRepository;
@@ -20,6 +21,7 @@ import com.campus.Campus_Connect.common.storage.MediaType;
 import com.campus.Campus_Connect.features.honor.service.BadgeEvaluatorService;
 import com.campus.Campus_Connect.features.honor.enums.StatisticType;
 import com.campus.Campus_Connect.features.notification.service.NotificationService;
+import com.campus.Campus_Connect.features.post.repository.PostRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,59 +43,45 @@ public class EventServiceImpl implements EventService {
     private final BadgeEvaluatorService badgeEvaluatorService;
     private final MediaStorageService mediaStorageService;
     private final NotificationService notificationService;
-
-    @Override
-    @Transactional
-    public ApiResponse<List<EventResponse>> getEventFeed() {
-        // 1. DB se algorithm ke through pre-sorted events fetch karo (O(1) logic overhead)
-        List<Event> sortedEvents = eventRepository.findActiveEventsForFeed();
-
-        // 2. Apne DTO (EventResponse) mein map karo.
-        // (Assume kar raha hoon tumhare paas mapToResponse jaisa koi method hai)
-        List<EventResponse> responseList = sortedEvents.stream()
-                .map(this::refreshEventState)
-                .map(eventMapper::toResponse) // Tumhara apna mapping logic use karna
-                .toList();
-
-        // 3. Fast response return kardo
-        return ApiResponse.success(responseList, "Event feed fetched successfully");
-    }
-
-    @Override
-    @Transactional
-    public ApiResponse<List<EventResponse>> getEvents() {
-
-        List<EventResponse> events =
-                eventRepository.findAll()
-                        .stream()
-                        .map(this::refreshEventState)
-                        .map(eventMapper::toResponse)
-                        .toList();
-
-        return ApiResponse.success(
-                events,
-                "Events fetched successfully."
-        );
-    }
+    private final PostRepository postRepository;
 
     @Override
     @Transactional
     public ApiResponse<List<EventResponse>> getMyEvents() {
 
-        User currentUser = SecurityUtils.getCurrentUser();
-
         List<EventResponse> events =
-                eventMemberRepository
-                        .findMyEvents(currentUser.getId())
-                        .stream()
-                        .map(this::refreshEventState)
-                        .map(eventMapper::toResponse)
-                        .toList();
+                toEventResponses(findCurrentUserCreatedEvents());
 
         return ApiResponse.success(
                 events,
                 "My events fetched successfully."
         );
+    }
+
+    @Override
+    @Transactional
+    public ApiResponse<List<EventResponse>> getMyEventsAvailableForPost() {
+        List<Event> events = findCurrentUserCreatedEvents().stream()
+                .filter(event -> event.getVisibilityType() == VisibilityType.PUBLIC)
+                .filter(event -> !postRepository.existsByEventIdAndDeletedAtIsNull(event.getId()))
+                .toList();
+
+        return ApiResponse.success(
+                toEventResponses(events),
+                "Events available for posts fetched successfully."
+        );
+    }
+
+    private List<Event> findCurrentUserCreatedEvents() {
+        User currentUser = SecurityUtils.getCurrentUser();
+        return eventMemberRepository.findMyEvents(currentUser.getId());
+    }
+
+    private List<EventResponse> toEventResponses(List<Event> events) {
+        return events.stream()
+                .map(this::refreshEventState)
+                .map(eventMapper::toResponse)
+                .toList();
     }
 
     @Override
@@ -113,45 +101,6 @@ public class EventServiceImpl implements EventService {
         return ApiResponse.success(
                 events,
                 "Shared events fetched successfully."
-        );
-    }
-
-    @Override
-    @Transactional
-    public ApiResponse<List<EventResponse>> getManagedEvents() {
-
-        User currentUser = SecurityUtils.getCurrentUser();
-
-        List<EventResponse> events =
-                eventMemberRepository
-                        .findManagedEvents(currentUser.getId())
-                        .stream()
-                        .map(this::refreshEventState)
-                        .map(eventMapper::toResponse)
-                        .toList();
-
-        return ApiResponse.success(
-                events,
-                "Managed events fetched successfully."
-        );
-    }
-
-    @Override
-    @Transactional
-    public ApiResponse<EventResponse> getEvent(
-            Integer eventId
-    ) {
-
-        Event event =
-                eventRepository.findById(eventId)
-                        .orElseThrow(() ->
-                                new ResourceNotFoundException("Event not found."));
-
-        refreshEventState(event);
-
-        return ApiResponse.success(
-                eventMapper.toResponse(event),
-                "Event fetched successfully."
         );
     }
 
