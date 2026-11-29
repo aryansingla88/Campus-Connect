@@ -37,4 +37,24 @@ class VisibilityDefinitionsTest {
             VisibilitySelection(VisibilityScope.BATCH).toApiConfiguration()
         }
     }
+
+    @Test
+    fun apiConfigurationsReconstructSupportedSelectionsAndCanonicalValues() {
+        assertEquals(null, VisibilityApiConfiguration(null, null).toSelection())
+        assertEquals(VisibilitySelection(VisibilityScope.PUBLIC),
+            VisibilityApiConfiguration(VisibilityScope.PUBLIC, null).toSelection())
+        assertEquals(VisibilitySelection(VisibilityScope.CONNECTIONS),
+            VisibilityApiConfiguration(VisibilityScope.CONNECTIONS, null).toSelection())
+        assertEquals(VisibilitySelection(VisibilityScope.CLUB, VisibilitySelectionValue.ClubId(14)),
+            VisibilityApiConfiguration(VisibilityScope.CLUB, "0014").toSelection())
+        assertEquals(VisibilitySelection(VisibilityScope.HOSTEL, VisibilitySelectionValue.HostelId(3)),
+            VisibilityApiConfiguration(VisibilityScope.HOSTEL, "3").toSelection())
+        assertEquals(VisibilitySelection(VisibilityScope.COURSE, VisibilitySelectionValue.CourseId(41)),
+            VisibilityApiConfiguration(VisibilityScope.COURSE, "41").toSelection())
+        assertEquals(VisibilitySelection(VisibilityScope.ACADEMIC_YEAR,
+            VisibilitySelectionValue.AcademicYear(AcademicYearChoice.Alumni)),
+            VisibilityApiConfiguration(VisibilityScope.ACADEMIC_YEAR, "alumni").toSelection())
+        assertEquals(null, VisibilityApiConfiguration(VisibilityScope.BATCH, "1").toSelection())
+        assertEquals(null, VisibilityApiConfiguration(VisibilityScope.CLUB, "invalid").toSelection())
+    }
 }

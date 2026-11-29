@@ -47,11 +47,16 @@ private data class VisibilityOption(val id: Int, val label: String)
 @Composable
 fun CustomPostVisibilityDialog(
     onDismiss: () -> Unit,
-    onConfirm: (VisibilityApiConfiguration) -> Unit
+    onConfirm: (VisibilityApiConfiguration) -> Unit,
+    initialConfiguration: VisibilityApiConfiguration? = null,
+    includePublic: Boolean = false,
+    title: String = "Choose who can see your post"
 ) {
     val context = LocalContext.current
-    var selectedScope by remember { mutableStateOf<VisibilityScope?>(null) }
-    var selectedValue by remember { mutableStateOf<VisibilitySelectionValue?>(null) }
+    var selectedScope by remember(initialConfiguration) { mutableStateOf(initialConfiguration?.scope) }
+    var selectedValue by remember(initialConfiguration) {
+        mutableStateOf(initialConfiguration?.toSelection()?.value)
+    }
     var retryKey by remember { mutableIntStateOf(0) }
 
     var clubs by remember { mutableStateOf<List<VisibilityOption>>(emptyList()) }
@@ -124,7 +129,7 @@ fun CustomPostVisibilityDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Choose who can see your post") },
+        title = { Text(title) },
         text = {
             Column(
                 modifier = Modifier
@@ -134,7 +139,7 @@ fun CustomPostVisibilityDialog(
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 VisibilityScope.entries.filter {
-                    it != VisibilityScope.PUBLIC && it != VisibilityScope.BATCH
+                    it != VisibilityScope.BATCH && (includePublic || it != VisibilityScope.PUBLIC)
                 }.forEach { scope ->
                     Row(
                         modifier = Modifier

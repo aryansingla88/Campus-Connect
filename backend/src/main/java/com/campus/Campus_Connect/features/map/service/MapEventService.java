@@ -1,6 +1,7 @@
 package com.campus.Campus_Connect.features.map.service;
 
 import com.campus.Campus_Connect.common.response.ApiResponse;
+import com.campus.Campus_Connect.common.exception.ResourceNotFoundException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import com.campus.Campus_Connect.features.auth.entity.User;
@@ -10,8 +11,14 @@ import com.campus.Campus_Connect.features.event.entity.EventMember;
 import com.campus.Campus_Connect.features.event.entity.EventPoster;
 import com.campus.Campus_Connect.features.event.entity.enums.RegistrationType;
 import com.campus.Campus_Connect.features.event.entity.enums.EventMemberRole;
+import com.campus.Campus_Connect.features.event.entity.enums.EventState;
+import com.campus.Campus_Connect.features.event.mapper.EventMapper;
 import com.campus.Campus_Connect.features.event.repository.EventMemberRepository;
 import com.campus.Campus_Connect.features.event.repository.EventRepository;
+import com.campus.Campus_Connect.features.event.security.EventPermissionService;
+import com.campus.Campus_Connect.features.event.security.EventVisibilityQuerySpecifications;
+import com.campus.Campus_Connect.features.visibility.domain.VisibilityContext;
+import com.campus.Campus_Connect.features.visibility.service.VisibilityContextResolver;
 import com.campus.Campus_Connect.features.club.repository.ClubRepository;
 import com.campus.Campus_Connect.features.registration.repository.EventRegistrationRepository;
 import com.campus.Campus_Connect.features.map.dto.response.EventMarkerResponse;
@@ -21,6 +28,7 @@ import com.campus.Campus_Connect.features.profile.repository.UserProfileReposito
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.jpa.domain.Specification;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -36,15 +44,37 @@ public class MapEventService {
     private final UserProfileRepository userProfileRepository;
     private final ClubRepository clubRepository;
     private final EventRegistrationRepository eventRegistrationRepository;
+    private final EventPermissionService eventPermissionService;
+    private final VisibilityContextResolver visibilityContextResolver;
+    private final EventMapper eventMapper;
 
     // ---------------------------------------------------------
     // Get Event Preview for Map Card (Poster & Detail View)
     // ---------------------------------------------------------
 
     public ApiResponse<EventPreviewResponse> getEventPreview(Integer eventId) {
+        VisibilityContext context = visibilityContextResolver.resolveCurrentViewer();
+        Event event = eventRepository.findOne(
+                        discoverableEventsTo(context)
+                                .and((root, query, builder) -> builder.equal(root.get("id"), eventId)))
+                .filter(this::hasDiscoverableLifecycleState)
+                .orElseThrow(() -> new ResourceNotFoundException("Event not found."));
+        return buildEventPreview(event);
+    }
+
+    public ApiResponse<EventPreviewResponse> getHostEventPreview(Integer eventId) {
+        eventPermissionService.requireManager(eventId);
+        return buildEventPreview(eventId);
+    }
+
+    private ApiResponse<EventPreviewResponse> buildEventPreview(Integer eventId) {
         Event event = eventRepository.findById(eventId)
                 .orElseThrow(() -> new RuntimeException("Event not found with ID: " + eventId));
+        return buildEventPreview(event);
+    }
 
+    private ApiResponse<EventPreviewResponse> buildEventPreview(Event event) {
+        Integer eventId = event.getId();
         // Sirf CREATOR, ADMIN, aur HOST roles ke members fetch honge
         List<EventMemberRole> allowedHostRoles = Arrays.asList(
                 EventMemberRole.CREATOR,
@@ -136,9 +166,19 @@ public class MapEventService {
 
     public ApiResponse<List<EventMarkerResponse>> getEventMarkers(Integer categoryId) {
 
-        List<Event> events = categoryId == null
-                ? eventRepository.findAll()
-                : eventRepository.findEventsByCategoryId(categoryId);
+        VisibilityContext context = visibilityContextResolver.resolveCurrentViewer();
+        Specification<Event> specification = discoverableEventsTo(context);
+
+        if (categoryId != null) {
+            specification = specification.and((root, query, builder) -> {
+                query.distinct(true);
+                return builder.equal(root.join("categories").get("id"), categoryId);
+            });
+        }
+
+        List<Event> events = eventRepository.findAll(specification).stream()
+                .filter(this::hasDiscoverableLifecycleState)
+                .toList();
 
         List<EventMarkerResponse> markers = events.stream()
                 .filter(event ->
@@ -159,6 +199,15 @@ public class MapEventService {
                 markers,
                 "Event markers fetched successfully."
         );
+    }
+
+    private Specification<Event> discoverableEventsTo(VisibilityContext context) {
+        return EventVisibilityQuerySpecifications.discoverableTo(context);
+    }
+
+    private boolean hasDiscoverableLifecycleState(Event event) {
+        EventState state = eventMapper.resolveEventState(event);
+        return state == EventState.UPCOMING || state == EventState.ONGOING;
     }
 
     private String getClubName(Integer clubId) {

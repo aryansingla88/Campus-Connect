@@ -22,6 +22,8 @@ data class UpdateEventRequest(
 
     val visibilityValue: String? = null,
 
+    val visibilitySpecified: Boolean = false,
+
     val registrationLink: String? = null,
 
 

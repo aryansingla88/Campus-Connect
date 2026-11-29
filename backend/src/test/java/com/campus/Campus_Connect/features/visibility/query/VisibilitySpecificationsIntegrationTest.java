@@ -12,6 +12,8 @@ import com.campus.Campus_Connect.features.post.entity.PostImage;
 import com.campus.Campus_Connect.features.post.entity.PostTag;
 import com.campus.Campus_Connect.features.post.entity.PostVote;
 import com.campus.Campus_Connect.features.post.security.PostVisibilityQuerySpecifications;
+import com.campus.Campus_Connect.features.settings.entity.UserPreference;
+import com.campus.Campus_Connect.features.settings.security.UserPreferenceVisibilityQuerySpecifications;
 import com.campus.Campus_Connect.features.visibility.domain.VisibilityContext;
 import com.campus.Campus_Connect.common.academic.AcademicStatus;
 import com.campus.Campus_Connect.features.visibility.domain.VisibilityScope;
@@ -49,6 +51,7 @@ class VisibilitySpecificationsIntegrationTest {
     private static EntityManager entityManager;
     private static SimpleJpaRepository<VisibilityQueryTestItem, Integer> repository;
     private static SimpleJpaRepository<Post, Integer> postRepository;
+    private static SimpleJpaRepository<UserPreference, Integer> preferenceRepository;
     private static final List<String> executedSql = new ArrayList<>();
 
     @BeforeAll
@@ -77,6 +80,7 @@ class VisibilitySpecificationsIntegrationTest {
                 .addAnnotatedClass(PostImage.class)
                 .addAnnotatedClass(PostTag.class)
                 .addAnnotatedClass(PostVote.class)
+                .addAnnotatedClass(UserPreference.class)
                 .addAnnotatedClass(Comment.class)
                 .buildMetadata()
                 .buildSessionFactory();
@@ -90,6 +94,10 @@ class VisibilitySpecificationsIntegrationTest {
                 JpaEntityInformationSupport.getEntityInformation(Post.class, entityManager),
                 entityManager
         );
+        preferenceRepository = new SimpleJpaRepository<>(
+                JpaEntityInformationSupport.getEntityInformation(UserPreference.class, entityManager),
+                entityManager
+        );
         seedUsersAndRelationships();
     }
 
@@ -97,6 +105,7 @@ class VisibilitySpecificationsIntegrationTest {
     void clearItems() {
         entityManager.clear();
         entityManager.getTransaction().begin();
+        entityManager.createQuery("delete from UserPreference").executeUpdate();
         entityManager.createQuery("delete from VisibilityQueryTestItem").executeUpdate();
         entityManager.createQuery("delete from Post").executeUpdate();
         entityManager.getTransaction().commit();
@@ -242,6 +251,26 @@ class VisibilitySpecificationsIntegrationTest {
     }
 
     @Test
+    void publicPresencePreferencesAreEligibleAndShowPresenceRemainsTheMasterGate() {
+        persistPreferences(
+                preference(2, VisibilityScope.CONNECTIONS, null, true),
+                preference(3, null, null, true),
+                preference(4, null, null, false),
+                preference(5, VisibilityScope.CLUB, "50", true),
+                preference(6, VisibilityScope.CLUB, "50", false)
+        );
+        Specification<UserPreference> eligiblePresence = UserPreferenceVisibilityQuerySpecifications
+                .visibleTo(context(1, 100, 10, 2, false, Set.of(50)))
+                .and((root, query, builder) -> builder.isTrue(root.<Boolean>get("showPresence")));
+
+        Set<Integer> eligibleIds = preferenceRepository.findAll(eligiblePresence).stream()
+                .map(UserPreference::getUserId)
+                .collect(java.util.stream.Collectors.toSet());
+
+        assertEquals(Set.of(2, 3, 5), eligibleIds);
+    }
+
+    @Test
     void customPostCreatorBypassesAudienceButNotCustomStandaloneOrSoftDeleteRequirements() {
         persistPosts(
                 post(1, "COURSE", "999", null, "creator-own"),
@@ -302,6 +331,30 @@ class VisibilitySpecificationsIntegrationTest {
         entityManager.clear();
     }
 
+    private static UserPreference preference(
+            Integer userId,
+            VisibilityScope scope,
+            String value,
+            boolean showPresence
+    ) {
+        return UserPreference.builder()
+                .userId(userId)
+                .user(entityManager.getReference(User.class, userId))
+                .visibilityType(scope)
+                .visibilityValue(value)
+                .showPresence(showPresence)
+                .build();
+    }
+
+    private static void persistPreferences(UserPreference... preferences) {
+        entityManager.getTransaction().begin();
+        for (UserPreference preference : preferences) {
+            entityManager.persist(preference);
+        }
+        entityManager.getTransaction().commit();
+        entityManager.clear();
+    }
+
     private static Post post(Integer creatorId, String visibilityType, String visibilityValue,
                              java.time.LocalDateTime deletedAt, String title) {
         return post(creatorId, visibilityType, visibilityValue, deletedAt, title, null);
@@ -340,7 +393,7 @@ class VisibilitySpecificationsIntegrationTest {
     private static void seedUsersAndRelationships() {
         entityManager.getTransaction().begin();
         List<User> users = new ArrayList<>();
-        for (int i = 1; i <= 5; i++) {
+        for (int i = 1; i <= 6; i++) {
             User user = User.builder()
                     .username("user" + i)
                     .email("user" + i + "@example.test")

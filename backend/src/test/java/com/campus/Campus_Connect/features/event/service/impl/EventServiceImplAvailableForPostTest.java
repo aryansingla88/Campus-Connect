@@ -36,7 +36,8 @@ class EventServiceImplAvailableForPostTest {
             event(1, VisibilityType.PUBLIC),
             event(2, VisibilityType.PUBLIC),
             event(3, VisibilityType.CONNECTIONS),
-            event(4, VisibilityType.PUBLIC)
+            event(4, VisibilityType.PUBLIC),
+            event(5, null)
     );
     private final Set<Integer> eventsWithNonDeletedPosts = Set.of(2);
     private EventServiceImpl eventService;
@@ -89,13 +90,13 @@ class EventServiceImplAvailableForPostTest {
     }
 
     @Test
-    void availableForPostIncludesOnlyPublicEventsWithoutActivePosts() {
+    void availableForPostIncludesOnlyEventsWithoutVisibilityTypeOrActivePosts() {
         ApiResponse<List<EventResponse>> response = eventService.getMyEventsAvailableForPost();
 
         assertTrue(response.isSuccess());
-        assertEquals(List.of(1, 4), eventIds(response));
+        assertEquals(List.of(5), eventIds(response));
         assertEquals(List.of(CREATOR_ID), ownershipLookups);
-        assertEquals(List.of(1, 2, 4), postLookups);
+        assertEquals(List.of(5), postLookups);
     }
 
     @Test
@@ -103,7 +104,7 @@ class EventServiceImplAvailableForPostTest {
         ApiResponse<List<EventResponse>> response = eventService.getMyEvents();
 
         assertTrue(response.isSuccess());
-        assertEquals(List.of(1, 2, 3, 4), eventIds(response));
+        assertEquals(List.of(1, 2, 3, 4, 5), eventIds(response));
         assertEquals(List.of(CREATOR_ID), ownershipLookups);
         assertTrue(postLookups.isEmpty());
     }

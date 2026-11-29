@@ -97,7 +97,7 @@ fun SettingsScreen(
 
     fun handleClick(item: SettingsItem) {
         when {
-            item.id == SettingsItemId.LOCATION_VISIBILITY -> vm.openSheet(SettingsSheet.LOCATION_VISIBILITY)
+            item.id == SettingsItemId.LOCATION_VISIBILITY -> vm.openLocationVisibility()
             item.id == SettingsItemId.LOCATION_TRACKING_MODE -> vm.openSheet(SettingsSheet.LOCATION_TRACKING_MODE)
             item.id == SettingsItemId.APP_APPEARANCE -> vm.openSheet(SettingsSheet.APP_APPEARANCE)
             item.id == SettingsItemId.LANGUAGE -> vm.openSheet(SettingsSheet.LANGUAGE)
@@ -289,20 +289,24 @@ fun SettingsScreen(
             // One sheet instance for both steps — see LocationVisibilityFlowSheet for
             // why this isn't two separate ModalBottomSheet calls.
             LocationVisibilityFlowSheet(
+                key = vm.locationSheetKey,
                 step = vm.activeSheet ?: SettingsSheet.LOCATION_VISIBILITY,
                 options = vm.locationOptions,
                 selectedOption = vm.selectedLocationOption,
                 onSelectOption = { id ->
                     vm.selectLocationOption(id)
-                    if (id == LocationVisibilityId.CLUBS) {
-                        vm.openSheet(SettingsSheet.SELECT_CLUBS)
-                    }
                 },
+                selectedValue = vm.selectedLocationValue,
+                onSelectValue = vm::selectLocationValue,
                 clubs = vm.clubs,
-                onToggleClub = vm::toggleClubSelection,
+                hostels = vm.hostels,
+                courses = vm.courses,
+                loading = vm.locationVisibilityLoading,
+                saving = vm.locationVisibilitySaving,
+                error = vm.locationVisibilityError,
+                onRetry = vm::loadLocationVisibility,
                 onDismissAll = vm::closeSheet,
-                onDoneLocation = vm::closeSheet,
-                onDoneClubs = { vm.openSheet(SettingsSheet.LOCATION_VISIBILITY) }
+                onSave = { vm.saveLocationVisibility(vm::closeSheet) }
             )
         }
 

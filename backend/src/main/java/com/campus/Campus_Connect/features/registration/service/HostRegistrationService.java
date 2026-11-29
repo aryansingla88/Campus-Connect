@@ -163,8 +163,15 @@ public class HostRegistrationService {
     public ApiResponse<List<RegistrationFieldResponse>> getRegistrationFields(
             Integer eventId) {
 
-        if (!eventRepository.existsById(eventId)) {
+        Event event = eventRepository.findById(eventId).orElse(null);
+        if (event == null) {
             return ApiResponse.failure("Event not found.");
+        }
+
+        if (!isOrganizer(event)) {
+            return ApiResponse.failure(
+                    "Only the event organizer can view registration fields."
+            );
         }
 
         List<RegistrationFieldResponse> response =

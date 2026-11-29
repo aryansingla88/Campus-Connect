@@ -10,6 +10,7 @@ import com.campus.Campus_Connect.features.event.entity.enums.ApprovalStatus;
 import com.campus.Campus_Connect.features.event.entity.enums.EventState;
 import com.campus.Campus_Connect.features.event.entity.enums.RegistrationType;
 import com.campus.Campus_Connect.features.event.entity.enums.VisibilityType;
+import com.campus.Campus_Connect.features.event.service.impl.EventVisibilityNormalizer;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
@@ -62,7 +63,8 @@ public class EventMapper {
 
     public Event toEntity(
             CreateEventRequest request,
-            User creator
+            User creator,
+            EventVisibilityNormalizer.NormalizedVisibility visibility
     ) {
 
         return Event.builder()
@@ -81,9 +83,9 @@ public class EventMapper {
                 .hostName(request.getHostName())
                 .venue(request.getVenue())
 
-                .visibilityType(request.getVisibilityType())
+                .visibilityType(visibility.type())
 
-                .visibilityValue(request.getVisibilityValue())
+                .visibilityValue(visibility.value())
 
                 .registrationType(request.getRegistrationType())
 
@@ -137,14 +139,6 @@ public class EventMapper {
 
         if (request.getVenue() != null)
             event.setVenue(request.getVenue());
-
-        if (request.getVisibilityType() != null)
-            event.setVisibilityType(
-                    request.getVisibilityType()
-            );
-
-        if (request.getVisibilityValue() != null)
-            event.setVisibilityValue(request.getVisibilityValue());
 
         if (request.getRegistrationType() != null)
             event.setRegistrationType(

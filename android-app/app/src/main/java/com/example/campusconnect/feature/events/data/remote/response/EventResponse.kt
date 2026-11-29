@@ -28,7 +28,7 @@ data class EventResponse(
 
     val venue: String,
 
-    val visibilityType: String,
+    val visibilityType: String?,
 
     val visibilityValue: String?,
 

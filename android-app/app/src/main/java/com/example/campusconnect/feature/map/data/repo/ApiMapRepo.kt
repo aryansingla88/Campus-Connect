@@ -220,6 +220,20 @@ class ApiMapRepo(
         MapEventMapper.toInfo(event)
     }
 
+    override suspend fun getHostEventInfo(
+        eventId: Int
+    ): Result<MapEventInfo> = runCatching {
+        val response = api.getHostEventPreview(eventId)
+        val event = requireData(
+            response.success,
+            response.message,
+            response.data,
+            "Unable to load event preview"
+        )
+
+        MapEventMapper.toInfo(event)
+    }
+
     override suspend fun getShopInfo(
         shopId: Int
     ): Result<MapShopInfo> = runCatching {

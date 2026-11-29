@@ -1,6 +1,8 @@
 package com.example.campusconnect.feature.events.model
 
 import android.net.Uri
+import com.example.campusconnect.core.visibility.VisibilityApiConfiguration
+import com.example.campusconnect.core.visibility.VisibilityScope
 
 data class EventUiState(
     val title: String = "",
@@ -25,8 +27,7 @@ data class EventUiState(
     val category: String = "",
     val selectedCategoryId: Int? = null,
 
-    val visibilityType: String = "",
-    val visibilityValue: String = "",
+    val visibilityConfiguration: VisibilityApiConfiguration = VisibilityApiConfiguration(VisibilityScope.PUBLIC),
 
     val registrationType: String = "No",
     val registrationLink: String = "",

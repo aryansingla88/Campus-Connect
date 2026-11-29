@@ -1,7 +1,7 @@
 package com.campus.Campus_Connect.features.settings.entity;
 
 import com.campus.Campus_Connect.features.auth.entity.User;
-import com.campus.Campus_Connect.features.settings.enums.ShowPresence;
+import com.campus.Campus_Connect.features.visibility.domain.VisibilityScope;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.UpdateTimestamp;
@@ -50,10 +50,17 @@ public class UserPreference {
     @Builder.Default
     private Boolean showHonor = false;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "show_presence", nullable = false)
     @Builder.Default
-    private ShowPresence showPresence = ShowPresence.CONNECTIONS;
+    private Boolean showPresence = true;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "visibility_type")
+    @Builder.Default
+    private VisibilityScope visibilityType = VisibilityScope.CONNECTIONS;
+
+    @Column(name = "visibility_value", length = 255)
+    private String visibilityValue;
 
     @Column(name = "notify_connections", nullable = false)
     @Builder.Default

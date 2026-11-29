@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.campusconnect.core.network.RetrofitClient
 import com.example.campusconnect.core.utils.AcademicUtils
 import com.example.campusconnect.core.utils.Image.ImageConverter
+import com.example.campusconnect.core.visibility.VisibilityApiConfiguration
 import com.example.campusconnect.feature.events.data.remote.request.CreateEventRequest
 import com.example.campusconnect.feature.events.data.remote.request.UpdateEventRequest
 import com.example.campusconnect.feature.events.data.remote.response.MedalCandidateResponse
@@ -25,6 +26,7 @@ import com.example.campusconnect.feature.events.model.ParticipantTeam
 import com.example.campusconnect.feature.events.model.SoloParticipant
 import com.example.campusconnect.feature.events.model.TeamMember
 import com.example.campusconnect.feature.events.model.UserAccess
+import com.example.campusconnect.feature.events.mapper.eventVisibilityConfiguration
 import com.example.campusconnect.feature.metadata.poi.PoiRepositoryProvider
 import com.example.campusconnect.feature.map.data.repo.ApiMapRepo
 import com.example.campusconnect.feature.map.model.MapEventInfo
@@ -289,11 +291,24 @@ class EventViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun loadEventPreview(eventId: Int) {
+        loadEventPreview(eventId, managementContext = true)
+    }
+
+    fun loadViewerEventPreview(eventId: Int) {
+        loadEventPreview(eventId, managementContext = false)
+    }
+
+    private fun loadEventPreview(eventId: Int, managementContext: Boolean) {
         if (_eventPreviews.value.containsKey(eventId) || !loadingEventPreviewIds.add(eventId)) return
 
         viewModelScope.launch {
             try {
-                mapRepository.getEventInfo(eventId).onSuccess { preview ->
+                val previewResult = if (managementContext) {
+                    mapRepository.getHostEventInfo(eventId)
+                } else {
+                    mapRepository.getEventInfo(eventId)
+                }
+                previewResult.onSuccess { preview ->
                     _eventPreviews.update { it + (eventId to preview) }
                 }
             } finally {
@@ -646,8 +661,7 @@ class EventViewModel(application: Application) : AndroidViewModel(application) {
             endTime = event.endTime ?: "",
             clubName = event.clubName,
             category = event.category,
-            visibilityType = event.visibilityType,
-            visibilityValue = event.visibilityValue,
+            visibilityConfiguration = eventVisibilityConfiguration(event.visibilityType, event.visibilityValue),
             registrationType = when {
                 event.inAppRegistration -> "In-App"
                 event.registrationRequired -> "Link"
@@ -671,16 +685,14 @@ class EventViewModel(application: Application) : AndroidViewModel(application) {
         if (state.venue.isBlank())           { _uiState.value = state.copy(error = "Venue required");            return }
         if (state.startTime.isBlank())       { _uiState.value = state.copy(error = "Start time required");       return }
         if (state.category.isBlank())        { _uiState.value = state.copy(error = "Category required");         return }
-        if (state.visibilityType.isBlank())  { _uiState.value = state.copy(error = "Visibility type required");  return }
-        if (state.visibilityValue.isBlank()) { _uiState.value = state.copy(error = "Visibility value required"); return }
+        val visibility = state.visibilityConfiguration.toSelection()?.toApiConfiguration()
+            ?: run {
+                _uiState.value = state.copy(error = "Select a supported visibility scope and value")
+                return
+            }
         if (state.registrationType == "Link" && state.registrationLink.isBlank()) {
             _uiState.value = state.copy(error = "Registration link required"); return
         }
-        val visibilityType = toBackendVisibilityType(state.visibilityType)
-            ?: run {
-                _uiState.value = state.copy(error = "Unsupported visibility type")
-                return
-            }
         val registrationRequired = state.registrationType != "No"
         val inAppRegistration    = state.registrationType == "In-App"
 
@@ -701,8 +713,9 @@ class EventViewModel(application: Application) : AndroidViewModel(application) {
             startTime = start,
             endTime = end,
             venue = state.venue,
-            visibilityType = visibilityType,
-            visibilityValue = state.visibilityValue.ifBlank { null },
+            visibilityType = visibility.scope?.name,
+            visibilityValue = visibility.value,
+            visibilitySpecified = true,
             registrationLink = state.registrationLink.ifBlank { null }
         )
 
@@ -831,8 +844,9 @@ class EventViewModel(application: Application) : AndroidViewModel(application) {
             selectedCategoryId = id
         )
     }
-    fun updateVisibilityType(value: String)  { _uiState.value = _uiState.value.copy(visibilityType = value) }
-    fun updateVisibilityValue(value: String) { _uiState.value = _uiState.value.copy(visibilityValue = value) }
+    fun updateVisibilityConfiguration(value: VisibilityApiConfiguration) {
+        _uiState.value = _uiState.value.copy(visibilityConfiguration = value)
+    }
     fun updateEnableChat(value: Boolean) { _uiState.value = _uiState.value.copy(enableChat = value) }
 
     fun updateRegistrationType(value: String) {
@@ -868,8 +882,11 @@ class EventViewModel(application: Application) : AndroidViewModel(application) {
         if (state.startTime.isBlank())       { _uiState.value = state.copy(error = "Start time required");       return }
         if (state.clubName.isBlank())        { _uiState.value = state.copy(error = "Club name required");        return }
         if (state.category.isBlank())        { _uiState.value = state.copy(error = "Category required");         return }
-        if (state.visibilityType.isBlank())  { _uiState.value = state.copy(error = "Visibility type required");  return }
-        if (state.visibilityValue.isBlank()) { _uiState.value = state.copy(error = "Visibility value required"); return }
+        val visibility = state.visibilityConfiguration.toSelection()?.toApiConfiguration()
+            ?: run {
+                _uiState.value = state.copy(error = "Select a supported visibility scope and value")
+                return
+            }
         if (state.registrationType == "Link" && state.registrationLink.isBlank()) {
             _uiState.value = state.copy(error = "Registration link required"); return
         }
@@ -899,12 +916,6 @@ class EventViewModel(application: Application) : AndroidViewModel(application) {
         val registrationRequired = state.registrationType != "No"
         val inAppRegistration    = state.registrationType == "In-App"
 
-        val visibilityType = toBackendVisibilityType(state.visibilityType)
-            ?: run {
-                _uiState.value = state.copy(error = "Unsupported visibility type")
-                return
-            }
-
         val request = CreateEventRequest(
             title = state.title,
             description = state.description,
@@ -915,8 +926,8 @@ class EventViewModel(application: Application) : AndroidViewModel(application) {
             clubId = state.selectedClubId,
             hostName = state.clubName,
             venue = state.venue,
-            visibilityType = visibilityType,
-            visibilityValue = state.visibilityValue.ifBlank { null },
+            visibilityType = visibility.scope?.name,
+            visibilityValue = visibility.value,
             registrationType = when (state.registrationType) {
                 "In-App" -> "THROUGH_APP"
                 "Link" -> "THROUGH_LINK"
@@ -974,7 +985,6 @@ class EventViewModel(application: Application) : AndroidViewModel(application) {
         println("CreateEvent called: $request")
     }
 }
-
 @RequiresApi(Build.VERSION_CODES.O)
 private fun toIsoDateTime(date: String, time: String): String? {
     if (date.isBlank() || time.isBlank()) return null
@@ -999,15 +1009,3 @@ private fun toIsoDateTime(date: String, time: String): String? {
         null
     }
 }
-
-private fun toBackendVisibilityType(value: String): String? =
-    when (value.trim().uppercase()) {
-        "PUBLIC" -> "PUBLIC"
-        "PRIVATE", "CONNECTIONS" -> "CONNECTIONS"
-        "CLUB" -> "CLUB"
-        "COURSE" -> "COURSE"
-        "ACADEMIC_YEAR" -> "ACADEMIC_YEAR"
-        "BATCH" -> "BATCH"
-        "HOSTEL" -> "HOSTEL"
-        else -> null
-    }

@@ -44,6 +44,10 @@ interface MapRepo {
         eventId: Int
     ): Result<MapEventInfo>
 
+    suspend fun getHostEventInfo(
+        eventId: Int
+    ): Result<MapEventInfo>
+
     // Temporary shop ID
     suspend fun getShopInfo(
         shopId: Int

@@ -35,7 +35,7 @@ JOIN users u ON u.username=x.username WHERE p.user_id=u.id;
 INSERT INTO user_preferences(user_id)
 SELECT id FROM users WHERE username ~ '^testuser(0[1-9]|1[0-2])$'
 ON CONFLICT (user_id) DO NOTHING;
-UPDATE user_preferences p SET show_phone=TRUE,show_socials=TRUE,show_presence='PUBLIC',theme='dark'
+UPDATE user_preferences p SET show_phone=TRUE,show_socials=TRUE,visibility_type='CONNECTIONS',visibility_value=NULL,theme='dark'
 FROM users u WHERE u.id=p.user_id AND u.username='testuser01';
 
 INSERT INTO user_presence(user_id, latitude, longitude)

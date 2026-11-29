@@ -6,6 +6,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.example.campusconnect.feature.events.EVENTS_POSTER_VIEW
+import com.example.campusconnect.feature.events.EVENTS_POSTER_VIEWER_PREVIEW_KEY
 import com.example.campusconnect.feature.posts.navigation.EVENTS_FEED_ROUTE
 import com.example.campusconnect.feature.posts.navigation.POSTS_FEED_ROUTE
 import com.example.campusconnect.feature.profile.ProfileRoutes
@@ -73,6 +74,7 @@ fun NavGraphBuilder.mapNav(
             // Poster → Events View Mode
             // -------------------------------
             onPosterClick = {
+                mapEntry.savedStateHandle[EVENTS_POSTER_VIEWER_PREVIEW_KEY] = true
                 navController.navigate(
                     EVENTS_POSTER_VIEW
                 )

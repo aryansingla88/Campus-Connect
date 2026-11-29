@@ -62,7 +62,33 @@ sealed interface VisibilitySelectionValue {
 data class VisibilityApiConfiguration(
     val scope: VisibilityScope?,
     val value: String? = null
-)
+) {
+    /** Reconstructs a typed selection from the API/storage form when its scope is supported. */
+    fun toSelection(): VisibilitySelection? {
+        val selectedScope = scope ?: return null
+        val canonicalValue = value?.trim()?.takeIf(String::isNotEmpty)
+
+        val selectedValue = when (selectedScope.valueKind) {
+            VisibilityValueKind.NONE -> null
+            VisibilityValueKind.JOINED_CLUB -> canonicalValue?.toIntOrNull()
+                ?.takeIf { it > 0 }
+                ?.let(VisibilitySelectionValue::ClubId)
+            VisibilityValueKind.HOSTEL_METADATA -> canonicalValue?.toIntOrNull()
+                ?.takeIf { it > 0 }
+                ?.let(VisibilitySelectionValue::HostelId)
+            VisibilityValueKind.COURSE_METADATA -> canonicalValue?.toIntOrNull()
+                ?.takeIf { it > 0 }
+                ?.let(VisibilitySelectionValue::CourseId)
+            VisibilityValueKind.ACADEMIC_YEAR -> VisibilityDefinitions.academicYearChoices
+                .firstOrNull { it.apiValue.equals(canonicalValue, ignoreCase = true) }
+                ?.let(VisibilitySelectionValue::AcademicYear)
+            VisibilityValueKind.COURSE_AND_ACADEMIC_YEAR -> return null
+        }
+
+        if (selectedScope.valueKind != VisibilityValueKind.NONE && selectedValue == null) return null
+        return VisibilitySelection(selectedScope, selectedValue)
+    }
+}
 
 data class VisibilitySelection(
     val scope: VisibilityScope,

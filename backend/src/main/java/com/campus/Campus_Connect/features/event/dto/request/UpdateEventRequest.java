@@ -40,9 +40,12 @@ public class UpdateEventRequest {
 
     private String venue;
 
-    private VisibilityType visibilityType;
+    private String visibilityType;
 
     private String visibilityValue;
+
+    /** When true, visibilityType/value are an intentional update; null/null means Public. */
+    private Boolean visibilitySpecified;
 
     private RegistrationType registrationType;
 
