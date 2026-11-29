@@ -4,6 +4,7 @@ import com.example.campusconnect.core.network.ApiResponse
 import com.example.campusconnect.feature.profile.data.remote.request.*
 import com.example.campusconnect.feature.profile.data.remote.response.*
 import com.example.campusconnect.feature.settings.data.UpdateProfileVisibilityPreferencesRequest
+import com.example.campusconnect.feature.settings.data.UpdateLocationVisibilityRequest
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
 import retrofit2.Response
@@ -17,6 +18,11 @@ interface ProfileApi {
     @PATCH("settings/preferences")
     suspend fun updateUserPreferences(
         @Body body: UpdateProfileVisibilityPreferencesRequest
+    ): Response<ApiResponse<ProfileVisibilityPreferencesResponse>>
+
+    @PATCH("settings/preferences")
+    suspend fun updateLocationVisibility(
+        @Body body: UpdateLocationVisibilityRequest
     ): Response<ApiResponse<ProfileVisibilityPreferencesResponse>>
 
 

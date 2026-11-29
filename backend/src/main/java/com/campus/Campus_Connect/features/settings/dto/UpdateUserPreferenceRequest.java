@@ -1,7 +1,7 @@
 package com.campus.Campus_Connect.features.settings.dto;
 
-import com.campus.Campus_Connect.features.settings.enums.ShowPresence;
 import lombok.*;
+import com.campus.Campus_Connect.features.visibility.domain.VisibilityScope;
 
 @Getter
 @Setter
@@ -22,7 +22,13 @@ public class UpdateUserPreferenceRequest {
 
     private Boolean showHonor;
 
-    private ShowPresence showPresence;
+    private Boolean showPresence;
+
+    private VisibilityScope visibilityType;
+
+    private String visibilityValue;
+
+    private Boolean resetVisibilityToPublic;
 
     private Boolean notifyConnections;
 

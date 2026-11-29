@@ -22,7 +22,7 @@ public final class VisibilityPolicyValidator {
 
         String value = policy.scopeValue() == null ? null : policy.scopeValue().trim();
         return switch (policy.scope()) {
-            case CONNECTIONS -> {
+            case OFF, CONNECTIONS -> {
                 requireNoValue(policy.scope(), value);
                 yield new VisibilityPolicy(policy.scope(), null);
             }

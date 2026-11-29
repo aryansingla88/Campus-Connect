@@ -36,7 +36,7 @@ data class Event(
     val category: String = "",
 
     // 🔹 VISIBILITY
-    val visibilityType: String = "",
+    val visibilityType: String = "PUBLIC",
     val visibilityValue: String = "",
 
     // 🔹 REGISTRATION

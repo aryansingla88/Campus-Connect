@@ -5,6 +5,7 @@ import com.campus.Campus_Connect.features.auth.entity.User;
 import com.campus.Campus_Connect.features.event.entity.Event;
 import com.campus.Campus_Connect.features.event.repository.EventRepository;
 import com.campus.Campus_Connect.features.event.repository.EventTeamRepository;
+import com.campus.Campus_Connect.features.event.security.EventVisibilityAccessService;
 import com.campus.Campus_Connect.features.registration.dto.request.AnswerType;
 import com.campus.Campus_Connect.features.registration.dto.request.SaveRegistrationAnswersRequest;
 import com.campus.Campus_Connect.features.registration.dto.request.RegistrationRequest;
@@ -39,6 +40,7 @@ class UserRegistrationServiceValidationTest {
     @Mock private RegistrationAnswerRepository answerRepository;
     @Mock private RegistrationFieldOptionRepository optionRepository;
     @Mock private EventTeamRepository teamRepository;
+    @Mock private EventVisibilityAccessService eventVisibilityAccessService;
     @InjectMocks private UserRegistrationService service;
 
     @AfterEach void clearAuth() { SecurityContextHolder.clearContext(); }
@@ -59,7 +61,7 @@ class UserRegistrationServiceValidationTest {
         Event event = Event.builder().id(3).approvalStatus(com.campus.Campus_Connect.features.event.entity.enums.ApprovalStatus.VERIFIED)
                 .eventState(com.campus.Campus_Connect.features.event.entity.enums.EventState.UPCOMING)
                 .registrationType(com.campus.Campus_Connect.features.event.entity.enums.RegistrationType.THROUGH_APP).build();
-        when(eventRepository.findById(3)).thenReturn(Optional.of(event));
+        when(eventVisibilityAccessService.findVisibleEventForCurrentViewer(3)).thenReturn(Optional.of(event));
         when(configRepository.findByEventId(3)).thenReturn(Optional.of(
                 com.campus.Campus_Connect.features.registration.entity.RegistrationConfig.builder()
                         .eventId(3).event(event).minTeamMembers(1).maxTeamMembers(1).build()));
@@ -76,6 +78,32 @@ class UserRegistrationServiceValidationTest {
         assertFalse(submitted.isSuccess());
         assertEquals("WAITLISTED", draft.getStatus().name());
         verify(registrationRepository, never()).save(any(EventRegistration.class));
+    }
+
+    @Test
+    void inaccessibleEventCannotStartRegistration() {
+        authenticate(User.builder().id(10).build());
+        when(eventVisibilityAccessService.findVisibleEventForCurrentViewer(3)).thenReturn(Optional.empty());
+
+        ApiResponse<RegistrationResponse> response = service.registerForEvent(3, new RegistrationRequest());
+
+        assertFalse(response.isSuccess());
+        assertEquals("Event not found.", response.getMessage());
+        verifyNoInteractions(configRepository, registrationRepository);
+    }
+
+    @Test
+    void inaccessibleEventDoesNotExposeParticipantConfigurationOrQuestions() {
+        when(eventVisibilityAccessService.findVisibleEventForCurrentViewer(3)).thenReturn(Optional.empty());
+
+        ApiResponse<?> config = service.getParticipantConfig(3);
+        ApiResponse<?> questions = service.getPublishedFields(3, true);
+
+        assertFalse(config.isSuccess());
+        assertEquals("Event not found.", config.getMessage());
+        assertFalse(questions.isSuccess());
+        assertEquals("Event not found.", questions.getMessage());
+        verifyNoInteractions(configRepository, fieldRepository, optionRepository);
     }
 
     @Test

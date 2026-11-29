@@ -10,6 +10,7 @@ import com.campus.Campus_Connect.features.event.entity.enums.EventState;
 import com.campus.Campus_Connect.features.event.entity.enums.RegistrationType;
 import com.campus.Campus_Connect.features.event.repository.EventRepository;
 import com.campus.Campus_Connect.features.event.repository.EventTeamRepository;
+import com.campus.Campus_Connect.features.event.security.EventVisibilityAccessService;
 import com.campus.Campus_Connect.features.registration.dto.request.RegistrationRequest;
 import com.campus.Campus_Connect.features.registration.dto.request.AnswerType;
 import com.campus.Campus_Connect.features.registration.dto.request.SaveRegistrationAnswersRequest;
@@ -52,13 +53,14 @@ public class UserRegistrationService {
     private final RegistrationFieldOptionRepository optionRepository;
     private final EventTeamRepository teamRepository;
     private final TeamRequestRepository teamRequestRepository;
+    private final EventVisibilityAccessService eventVisibilityAccessService;
 
     /** Initializes only the participant's draft. Team choice and answers are separate resumable steps. */
     @Transactional
     public ApiResponse<RegistrationResponse> registerForEvent(Integer eventId, RegistrationRequest ignored) {
         User user = currentParticipant();
         if (user == null) return ApiResponse.failure("User is not authenticated.");
-        Event event = eventRepository.findById(eventId).orElse(null);
+        Event event = eventVisibilityAccessService.findVisibleEventForCurrentViewer(eventId).orElse(null);
         if (event == null) return ApiResponse.failure("Event not found.");
         if (event.getApprovalStatus() != ApprovalStatus.VERIFIED
                 || event.getEventState() == EventState.CANCELLED
@@ -81,7 +83,7 @@ public class UserRegistrationService {
     }
 
     public ApiResponse<ParticipantRegistrationConfigResponse> getParticipantConfig(Integer eventId) {
-        Event event = eventRepository.findById(eventId).orElse(null);
+        Event event = eventVisibilityAccessService.findVisibleEventForCurrentViewer(eventId).orElse(null);
         if (event == null) return ApiResponse.failure("Event not found.");
         if (event.getApprovalStatus() != ApprovalStatus.VERIFIED)
             return ApiResponse.failure("Event is not published.");
@@ -184,7 +186,7 @@ public class UserRegistrationService {
     }
 
     public ApiResponse<List<RegistrationFieldResponse>> getPublishedFields(Integer eventId, Boolean individual) {
-        Event event = eventRepository.findById(eventId).orElse(null);
+        Event event = eventVisibilityAccessService.findVisibleEventForCurrentViewer(eventId).orElse(null);
         if (event == null) return ApiResponse.failure("Event not found.");
         if (event.getApprovalStatus() != ApprovalStatus.VERIFIED) return ApiResponse.failure("Event is not published.");
         List<RegistrationFieldResponse> fields = fieldRepository

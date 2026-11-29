@@ -1,7 +1,6 @@
 package com.campus.Campus_Connect.features.event.dto.request;
 
 
-import com.campus.Campus_Connect.features.event.entity.enums.VisibilityType;
 import com.campus.Campus_Connect.features.event.entity.enums.RegistrationType;
 import jakarta.validation.constraints.*;
 import lombok.*;
@@ -42,8 +41,7 @@ public class CreateEventRequest {
 
     private String venue;
 
-    @NotNull(message = "Visibility type is required.")
-    private VisibilityType visibilityType;
+    private String visibilityType;
 
     private String visibilityValue;
 

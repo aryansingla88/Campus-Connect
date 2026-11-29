@@ -60,6 +60,11 @@ interface MapApi {
         @Path("eventId") eventId: Int
     ): ApiResponse<EventPreviewResponse>
 
+    @GET("events/{eventId}/poster-preview")
+    suspend fun getHostEventPreview(
+        @Path("eventId") eventId: Int
+    ): ApiResponse<EventPreviewResponse>
+
 
     @POST("events/{eventId}/reminders")
     suspend fun enableEventReminder(

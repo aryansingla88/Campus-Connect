@@ -3,11 +3,12 @@ package com.campus.Campus_Connect.features.event.repository;
 import com.campus.Campus_Connect.features.event.entity.Event;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import java.util.List;
 
 
-public interface EventRepository extends JpaRepository<Event, Integer> {
+public interface EventRepository extends JpaRepository<Event, Integer>, JpaSpecificationExecutor<Event> {
 
     @Override
     @EntityGraph(attributePaths = {"posters"})

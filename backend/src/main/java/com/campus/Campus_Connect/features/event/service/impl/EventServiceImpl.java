@@ -9,7 +9,6 @@ import com.campus.Campus_Connect.features.event.dto.request.UpdateEventRequest;
 import com.campus.Campus_Connect.features.event.dto.response.EventResponse;
 import com.campus.Campus_Connect.features.event.entity.*;
 import com.campus.Campus_Connect.features.event.entity.enums.EventMemberRole;
-import com.campus.Campus_Connect.features.event.entity.enums.VisibilityType;
 import com.campus.Campus_Connect.features.event.mapper.EventMapper;
 import com.campus.Campus_Connect.features.event.repository.EventCategoryRepository;
 import com.campus.Campus_Connect.features.event.repository.EventMemberRepository;
@@ -62,7 +61,7 @@ public class EventServiceImpl implements EventService {
     @Transactional
     public ApiResponse<List<EventResponse>> getMyEventsAvailableForPost() {
         List<Event> events = findCurrentUserCreatedEvents().stream()
-                .filter(event -> event.getVisibilityType() == VisibilityType.PUBLIC)
+                .filter(event -> event.getVisibilityType() == null)
                 .filter(event -> !postRepository.existsByEventIdAndDeletedAtIsNull(event.getId()))
                 .toList();
 
@@ -121,10 +120,16 @@ public class EventServiceImpl implements EventService {
 
         User creator = SecurityUtils.getCurrentUser();
 
+        EventVisibilityNormalizer.NormalizedVisibility visibility = EventVisibilityNormalizer.normalize(
+                request.getVisibilityType(),
+                request.getVisibilityValue()
+        );
+
         Event event =
                 eventMapper.toEntity(
                         request,
-                        creator
+                        creator,
+                        visibility
                 );
 
         EventCategory category =
@@ -206,10 +211,22 @@ public class EventServiceImpl implements EventService {
 
         permissionService.requireManager(eventId);
 
+        boolean visibilitySpecified = Boolean.TRUE.equals(request.getVisibilitySpecified())
+                || request.getVisibilityType() != null
+                || request.getVisibilityValue() != null;
+        EventVisibilityNormalizer.NormalizedVisibility visibility = visibilitySpecified
+                ? EventVisibilityNormalizer.normalize(request.getVisibilityType(), request.getVisibilityValue())
+                : null;
+
         eventMapper.updateEntity(
                 event,
                 request
         );
+
+        if (visibilitySpecified) {
+            event.setVisibilityType(visibility.type());
+            event.setVisibilityValue(visibility.value());
+        }
 
         if (poster != null && !poster.isEmpty()) {
 

@@ -1,6 +1,8 @@
 package com.example.campusconnect.feature.events.mapper
 
 import com.example.campusconnect.core.network.ApiConfig
+import com.example.campusconnect.core.visibility.VisibilityApiConfiguration
+import com.example.campusconnect.core.visibility.VisibilityScope
 import com.example.campusconnect.feature.events.data.remote.response.EventResponse
 import com.example.campusconnect.feature.events.model.Event
 import com.example.campusconnect.feature.events.model.EventStatus
@@ -157,7 +159,7 @@ fun EventResponse.toEvent(): Event {
         category = categoryName ?: "",
 
         // VISIBILITY
-        visibilityType = visibilityType,
+        visibilityType = visibilityType ?: "PUBLIC",
         visibilityValue = visibilityValue ?: "",
 
         // REGISTRATION
@@ -175,6 +177,15 @@ fun EventResponse.toEvent(): Event {
         // STATUS
         status = status
     )
+}
+
+fun eventVisibilityConfiguration(type: String?, value: String?): VisibilityApiConfiguration {
+    val normalizedType = type?.trim()?.takeIf(String::isNotEmpty)?.uppercase(Locale.ROOT)
+    val scope = when (normalizedType) {
+        null, "PUBLIC" -> VisibilityScope.PUBLIC
+        else -> runCatching { VisibilityScope.valueOf(normalizedType) }.getOrNull()
+    }
+    return VisibilityApiConfiguration(scope, value?.trim()?.takeIf(String::isNotEmpty))
 }
 
 

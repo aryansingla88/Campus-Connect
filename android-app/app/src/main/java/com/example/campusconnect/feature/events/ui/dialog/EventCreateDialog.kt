@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MailOutline
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -70,6 +72,7 @@ import com.example.campusconnect.core.utils.Image.ImageSource
 import com.example.campusconnect.core.utils.Image.rememberImagePicker
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
@@ -80,8 +83,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.campusconnect.feature.events.model.EventUiState
+import com.example.campusconnect.core.visibility.VisibilityApiConfiguration
 import com.example.campusconnect.feature.metadata.clubs.Club
 import com.example.campusconnect.feature.metadata.eventcategories.EventCategory
+import com.example.campusconnect.feature.posts.components.CustomPostVisibilityDialog
 import java.util.Calendar
 
 // ─── Theme ───────────────────────────────────────────────────────────────────
@@ -429,8 +434,7 @@ fun EventCreateDialog(
     onPosterImagePicked: (Uri) -> Unit,
     onClubChange: (String, Int?) -> Unit,
     onCategoryChange: (String, Int?) -> Unit,
-    onVisibilityTypeChange: (String) -> Unit,
-    onVisibilityValueChange: (String) -> Unit,
+    onVisibilityConfigurationChange: (VisibilityApiConfiguration) -> Unit,
     onRegistrationTypeChange: (String) -> Unit,
     onRegistrationLinkChange: (String) -> Unit,
     onEnableChatToggle: (Boolean) -> Unit,
@@ -440,11 +444,10 @@ fun EventCreateDialog(
     onUpdate: () -> Unit = {},
 
     clubOptions: List<Club> = emptyList(),
-    categoryOptions: List<EventCategory> = emptyList(),
-    visibilityTypeOptions: List<String>  = listOf("Public", "Private", "Club"),
-    visibilityValueOptions: List<String> = listOf("All", "Members Only")
+    categoryOptions: List<EventCategory> = emptyList()
 ) {
     var showImagePicker by remember { mutableStateOf(false) }
+    var showVisibilityDialog by remember { mutableStateOf(false) }
     val pickImage = rememberImagePicker(onPosterImagePicked)
 
     // Fields locked in edit mode — shown greyed, non-interactive
@@ -461,8 +464,7 @@ fun EventCreateDialog(
     val dateError        = submitted && state.date.isBlank()
     val venueError       = submitted && state.venue.isBlank()
     val startTimeError   = submitted && state.startTime.isBlank()
-    val visibilityError  = submitted && state.visibilityType.isBlank()
-    val visValueError    = submitted && state.visibilityValue.isBlank()
+    val visibilityError = submitted && state.visibilityConfiguration.toSelection() == null
     val linkError        = submitted && state.registrationType == "Link" && state.registrationLink.isBlank()
 
     // Title / club / category only validated in create mode
@@ -474,8 +476,7 @@ fun EventCreateDialog(
                 state.date.isNotBlank() &&
                 state.venue.isNotBlank() &&
                 state.startTime.isNotBlank() &&
-                state.visibilityType.isNotBlank() &&
-                state.visibilityValue.isNotBlank() &&
+                state.visibilityConfiguration.toSelection() != null &&
                 (state.registrationType != "Link" || state.registrationLink.isNotBlank())
         return if (isEditMode) baseOk
         else baseOk && state.title.isNotBlank() && state.clubName.isNotBlank() && state.category.isNotBlank()
@@ -875,20 +876,60 @@ fun EventCreateDialog(
                         )
                     }
 
-                    // ── VISIBILITY TYPE + VISIBILITY VALUE ────────────────────
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        LabeledDropdown(
-                            label = "Visibility", required = true, hasError = visibilityError,
-                            value = state.visibilityType, placeholder = "Select Type",
-                            options = visibilityTypeOptions, onSelect = onVisibilityTypeChange,
-                            leadingIcon = Icons.Default.Group, modifier = Modifier.weight(1f)
-                        )
-                        LabeledDropdown(
-                            label = "Visibility Value", required = true, hasError = visValueError,
-                            value = state.visibilityValue, placeholder = "Select Value",
-                            options = visibilityValueOptions, onSelect = onVisibilityValueChange,
-                            leadingIcon = Icons.Default.Group, modifier = Modifier.weight(1f)
-                        )
+                    // ── VISIBILITY ────────────────────────────────────────────────
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        FieldLabel("Visibility", required = true, hasError = visibilityError)
+
+                        val scopeLabel = state.visibilityConfiguration.scope?.label ?: "Choose visibility"
+                        val valueLabel = state.visibilityConfiguration.value?.let { " · $it" }.orEmpty()
+                        val pillShape = RoundedCornerShape(16.dp)
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .clip(pillShape)
+                                .background(if (visibilityError) ErrorBg else OrangeLight, pillShape)
+                                .border(1.dp, if (visibilityError) ErrorBorder else OrangeBorder, pillShape)
+                                .clickable { showVisibilityDialog = true }
+                                .padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Default.Public,
+                                contentDescription = null,
+                                tint = if (visibilityError) ErrorRed else OrangePrimary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                text = scopeLabel + valueLabel,
+                                color = if (visibilityError) ErrorRed else OrangePrimary,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Icon(
+                                Icons.Default.ArrowDropDown,
+                                contentDescription = null,
+                                tint = if (visibilityError) ErrorRed else OrangePrimary,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
+
+                        if (visibilityError) {
+                            Text(
+                                "Select a supported audience and any required value",
+                                color = ErrorRed,
+                                fontSize = 11.sp,
+                                modifier = Modifier.padding(start = 4.dp)
+                            )
+                        }
                     }
 
                     // ── REGISTRATION + ENABLE CHAT ────────────────────────────
@@ -1031,6 +1072,18 @@ fun EventCreateDialog(
                     showImagePicker = false
                     pickImage(ImageSource.GALLERY)
                 }
+            )
+        }
+        if (showVisibilityDialog) {
+            CustomPostVisibilityDialog(
+                onDismiss = { showVisibilityDialog = false },
+                onConfirm = { configuration ->
+                    onVisibilityConfigurationChange(configuration)
+                    showVisibilityDialog = false
+                },
+                initialConfiguration = state.visibilityConfiguration,
+                includePublic = true,
+                title = "Choose who can see this event"
             )
         }
         }

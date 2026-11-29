@@ -20,7 +20,7 @@ data class CreateEventRequest(
 
     val venue: String? = null,
 
-    val visibilityType: String,
+    val visibilityType: String?,
 
     val visibilityValue: String? = null,
 

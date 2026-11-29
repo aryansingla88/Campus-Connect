@@ -98,7 +98,7 @@ public class Event {
     // ------------------------------------------------------------------------
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "visibility_type", nullable = false)
+    @Column(name = "visibility_type")
     private VisibilityType visibilityType;
 
     @Column(name = "visibility_value")

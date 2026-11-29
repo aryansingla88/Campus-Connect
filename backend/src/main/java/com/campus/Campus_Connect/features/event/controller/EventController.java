@@ -4,6 +4,8 @@ import com.campus.Campus_Connect.common.response.ApiResponse;
 import com.campus.Campus_Connect.features.event.dto.request.CreateEventRequest;
 import com.campus.Campus_Connect.features.event.dto.request.UpdateEventRequest;
 import com.campus.Campus_Connect.features.event.dto.response.EventResponse;
+import com.campus.Campus_Connect.features.map.dto.response.EventPreviewResponse;
+import com.campus.Campus_Connect.features.map.service.MapEventService;
 import com.campus.Campus_Connect.features.event.service.EventService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
@@ -18,6 +20,14 @@ import java.util.List;
 public class EventController {
 
     private final EventService eventService;
+    private final MapEventService mapEventService;
+
+    @GetMapping("/{eventId}/poster-preview")
+    public ApiResponse<EventPreviewResponse> getPosterPreview(
+            @PathVariable Integer eventId
+    ) {
+        return mapEventService.getHostEventPreview(eventId);
+    }
 
     @PostMapping(consumes = "multipart/form-data")
     public ApiResponse<EventResponse> createEvent(

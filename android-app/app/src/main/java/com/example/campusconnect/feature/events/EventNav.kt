@@ -20,6 +20,7 @@ import com.example.campusconnect.feature.map.ui.components.controls.LocalCloudTr
 import kotlinx.coroutines.launch
 
 const val EVENTS_POSTER_VIEW = "events_poster_view"
+const val EVENTS_POSTER_VIEWER_PREVIEW_KEY = "events_poster_viewer_preview"
 
 fun NavGraphBuilder.eventNav(
     navController: NavController,
@@ -93,6 +94,10 @@ fun NavGraphBuilder.eventNav(
 
         composable(EVENTS_POSTER_VIEW) { posterEntry ->
 
+            val isMapViewerPoster = navController.previousBackStackEntry
+                ?.savedStateHandle
+                ?.get<Boolean>(EVENTS_POSTER_VIEWER_PREVIEW_KEY) == true
+
             val viewModel: EventViewModel = viewModel()
             val events by viewModel.displayedEvents.collectAsState()
             val categories by viewModel.categories.collectAsState()
@@ -124,7 +129,11 @@ fun NavGraphBuilder.eventNav(
                 categories = categories,
                 clubs = clubs,
                 eventPreviews = eventPreviews,
-                onLoadEventPreview = viewModel::loadEventPreview,
+                onLoadEventPreview = if (isMapViewerPoster) {
+                    { eventId -> viewModel.loadViewerEventPreview(eventId) }
+                } else {
+                    { eventId -> viewModel.loadEventPreview(eventId) }
+                },
                 onHostClick = { userId ->
                     navController.navigateToUserProfile(userId)
                 }

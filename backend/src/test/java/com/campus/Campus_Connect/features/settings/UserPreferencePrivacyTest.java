@@ -5,6 +5,7 @@ import com.campus.Campus_Connect.features.settings.dto.UpdateUserPreferenceReque
 import com.campus.Campus_Connect.features.settings.entity.UserPreference;
 import com.campus.Campus_Connect.features.settings.repository.UserPreferenceRepository;
 import com.campus.Campus_Connect.features.settings.service.UserPreferenceService;
+import com.campus.Campus_Connect.features.visibility.domain.VisibilityScope;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -74,5 +75,92 @@ class UserPreferencePrivacyTest {
         assertTrue(response.getShowAge());
         assertTrue(response.getShowHonor());
         verify(repository).save(existing);
+    }
+
+    @Test
+    void explicitPublicResetClearsOnlyTheVisibilityRestriction() {
+        UserPreference existing = UserPreference.builder().userId(5).user(user)
+                .visibilityType(VisibilityScope.CONNECTIONS).showPresence(true).build();
+        when(repository.findById(5)).thenReturn(Optional.of(existing));
+        UpdateUserPreferenceRequest request = UpdateUserPreferenceRequest.builder()
+                .resetVisibilityToPublic(true).showPresence(true).build();
+
+        var response = service.updateMyPreferences(request).getData();
+
+        assertTrue(response.getShowPresence());
+        assertNull(response.getVisibilityType());
+        assertNull(response.getVisibilityValue());
+        verify(repository).save(existing);
+    }
+
+    @Test
+    void omittedVisibilityFieldsPreserveExistingScopeAndValue() {
+        UserPreference existing = UserPreference.builder().userId(5).user(user)
+                .visibilityType(VisibilityScope.CLUB).visibilityValue("17").build();
+        when(repository.findById(5)).thenReturn(Optional.of(existing));
+
+        service.updateMyPreferences(UpdateUserPreferenceRequest.builder().showPhone(true).build());
+
+        assertEquals(VisibilityScope.CLUB, existing.getVisibilityType());
+        assertEquals("17", existing.getVisibilityValue());
+    }
+
+    @Test
+    void selectingConnectionsClearsAPreviouslyStoredContextualValue() {
+        UserPreference existing = UserPreference.builder().userId(5).user(user)
+                .visibilityType(VisibilityScope.CLUB).visibilityValue("17").build();
+        when(repository.findById(5)).thenReturn(Optional.of(existing));
+
+        var response = service.updateMyPreferences(
+                UpdateUserPreferenceRequest.builder()
+                        .visibilityType(VisibilityScope.CONNECTIONS)
+                        .build()
+        ).getData();
+
+        assertEquals(VisibilityScope.CONNECTIONS, response.getVisibilityType());
+        assertNull(response.getVisibilityValue());
+        assertNull(existing.getVisibilityValue());
+    }
+
+    @Test
+    void showPresenceOnlyUpdatePreservesVisibilityConfiguration() {
+        UserPreference existing = UserPreference.builder().userId(5).user(user)
+                .visibilityType(VisibilityScope.COURSE).visibilityValue("41").showPresence(true).build();
+        when(repository.findById(5)).thenReturn(Optional.of(existing));
+
+        var response = service.updateMyPreferences(
+                UpdateUserPreferenceRequest.builder().showPresence(false).build()
+        ).getData();
+
+        assertFalse(response.getShowPresence());
+        assertEquals(VisibilityScope.COURSE, existing.getVisibilityType());
+        assertEquals("41", existing.getVisibilityValue());
+    }
+
+    @Test
+    void hiddenThenVisiblePreservesAndReappliesSelectedVisibilityPolicy() {
+        UserPreference existing = UserPreference.builder().userId(5).user(user)
+                .visibilityType(VisibilityScope.CLUB).visibilityValue("17").showPresence(true).build();
+        when(repository.findById(5)).thenReturn(Optional.of(existing), Optional.of(existing));
+
+        var hiddenResponse = service.updateMyPreferences(
+                UpdateUserPreferenceRequest.builder().showPresence(false).build()
+        ).getData();
+
+        assertFalse(hiddenResponse.getShowPresence());
+        assertEquals(VisibilityScope.CLUB, hiddenResponse.getVisibilityType());
+        assertEquals("17", hiddenResponse.getVisibilityValue());
+
+        var visibleResponse = service.updateMyPreferences(
+                UpdateUserPreferenceRequest.builder()
+                        .showPresence(true)
+                        .visibilityType(VisibilityScope.CLUB)
+                        .visibilityValue("17")
+                        .build()
+        ).getData();
+
+        assertTrue(visibleResponse.getShowPresence());
+        assertEquals(VisibilityScope.CLUB, visibleResponse.getVisibilityType());
+        assertEquals("17", visibleResponse.getVisibilityValue());
     }
 }

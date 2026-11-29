@@ -1,12 +1,16 @@
 package com.campus.Campus_Connect.features.settings.service;
 
 import com.campus.Campus_Connect.common.response.ApiResponse;
+import com.campus.Campus_Connect.common.exception.BadRequestException;
 import com.campus.Campus_Connect.common.security.SecurityUtils;
 import com.campus.Campus_Connect.features.auth.entity.User;
 import com.campus.Campus_Connect.features.settings.dto.UpdateUserPreferenceRequest;
 import com.campus.Campus_Connect.features.settings.dto.UserPreferenceResponse;
 import com.campus.Campus_Connect.features.settings.entity.UserPreference;
 import com.campus.Campus_Connect.features.settings.repository.UserPreferenceRepository;
+import com.campus.Campus_Connect.features.visibility.domain.VisibilityPolicy;
+import com.campus.Campus_Connect.features.visibility.domain.VisibilityScope;
+import com.campus.Campus_Connect.features.visibility.validation.VisibilityPolicyValidator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -85,6 +89,8 @@ public class UserPreferenceService {
                 .showAge(preference.getShowAge())
                 .showHonor(preference.getShowHonor())
                 .showPresence(preference.getShowPresence())
+                .visibilityType(preference.getVisibilityType())
+                .visibilityValue(preference.getVisibilityValue())
                 .notifyConnections(preference.getNotifyConnections())
                 .notifyEvents(preference.getNotifyEvents())
                 .notifyPosts(preference.getNotifyPosts())
@@ -124,6 +130,35 @@ public class UserPreferenceService {
 
         if (request.getShowPresence() != null) {
             preference.setShowPresence(request.getShowPresence());
+        }
+
+        if (Boolean.TRUE.equals(request.getResetVisibilityToPublic())) {
+            if (request.getVisibilityType() != null || request.getVisibilityValue() != null) {
+                throw new BadRequestException(
+                        "A Public visibility reset cannot include a visibility type or value."
+                );
+            }
+            preference.setVisibilityType(null);
+            preference.setVisibilityValue(null);
+        } else if (request.getVisibilityType() != null || request.getVisibilityValue() != null) {
+            VisibilityScope scope = request.getVisibilityType() == null
+                    ? preference.getVisibilityType()
+                    : request.getVisibilityType();
+            String value;
+            if (request.getVisibilityValue() != null) {
+                value = request.getVisibilityValue();
+            } else if (request.getVisibilityType() != null
+                    && (scope == VisibilityScope.OFF || scope == VisibilityScope.CONNECTIONS)) {
+                // Selecting a no-value scope replaces any stored contextual value.
+                value = null;
+            } else {
+                value = preference.getVisibilityValue();
+            }
+            VisibilityPolicy normalized = VisibilityPolicyValidator.normalize(
+                    new VisibilityPolicy(scope, value)
+            );
+            preference.setVisibilityType(normalized.scope());
+            preference.setVisibilityValue(normalized.scopeValue());
         }
 
         if (request.getNotifyConnections() != null) {

@@ -43,7 +43,7 @@ class PostServiceEventAssociationVisibilityTest {
                 .id(7)
                 .creator(creator)
                 .title("Campus Event")
-                .visibilityType(VisibilityType.PUBLIC)
+                .visibilityType(null)
                 .categories(new HashSet<>())
                 .build();
 
@@ -97,11 +97,21 @@ class PostServiceEventAssociationVisibilityTest {
     }
 
     @Test
-    void publicEventCanBeAssociatedThroughPostCreation() {
+    void eventWithoutVisibilityTypeCanBeAssociatedThroughPostCreation() {
         PostResponse response = postService.createPost(createEventPostRequest());
 
         assertEquals(7, response.getEventId());
         assertEquals("EVENTS", response.getPostType());
+    }
+
+    @Test
+    void explicitPublicVisibilityIsRejectedByPostCreation() {
+        selectedEvent.setVisibilityType(VisibilityType.PUBLIC);
+
+        assertThrows(
+                com.campus.Campus_Connect.common.exception.BadRequestException.class,
+                () -> postService.createPost(createEventPostRequest())
+        );
     }
 
     @Test

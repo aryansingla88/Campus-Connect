@@ -20,17 +20,21 @@ import com.campus.Campus_Connect.features.club.repository.ClubMemberRepository;
 import com.campus.Campus_Connect.features.profile.entity.UserProfile;
 import com.campus.Campus_Connect.features.profile.repository.UserProfileRepository;
 import com.campus.Campus_Connect.features.settings.entity.UserPreference;
-import com.campus.Campus_Connect.features.settings.enums.ShowPresence;
 import com.campus.Campus_Connect.features.settings.repository.UserPreferenceRepository;
+import com.campus.Campus_Connect.features.visibility.domain.VisibilityContext;
+import com.campus.Campus_Connect.features.visibility.domain.VisibilityScope;
+import com.campus.Campus_Connect.features.settings.security.UserPreferenceVisibilityQuerySpecifications;
+import com.campus.Campus_Connect.features.visibility.service.VisibilityContextResolver;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -46,6 +50,7 @@ public class UserPresenceService {
     private final UserProfileRepository userProfileRepository;
     private final ClubMemberRepository clubMemberRepository;
     private final CourseRepository courseRepository;
+    private final VisibilityContextResolver visibilityContextResolver;
 
 
     // Movement threshold in meters (e.g., don't update DB if movement is < 2 meters)
@@ -163,15 +168,41 @@ public class UserPresenceService {
         }
 
         LocalDateTime activeThreshold = LocalDateTime.now().minusMinutes(15);
-        List<UserPresence> presences = userPresenceRepository.findByLastUpdatedAfter(activeThreshold);
+        VisibilityContext viewerContext = visibilityContextResolver.resolve(currentUser.getId());
+        Specification<UserPreference> eligiblePreferences = UserPreferenceVisibilityQuerySpecifications
+                .visibleTo(viewerContext)
+                .and((root, query, builder) -> builder.isTrue(root.<Boolean>get("showPresence")));
+        Set<Integer> selectedClubMemberUserIds = clubMemberUserIds;
+        if (selectedClubMemberUserIds != null) {
+            eligiblePreferences = eligiblePreferences.and(
+                    (root, query, builder) -> root.get("userId").in(selectedClubMemberUserIds)
+            );
+        }
 
-        List<Integer> userIds = presences.stream()
-                .map(presence -> presence.getUser().getId())
-                .collect(Collectors.toList());
-
-        Map<Integer, UserPreference> preferencesMap = userPreferenceRepository.findAllById(userIds)
+        Set<Integer> eligibleUserIds = userPreferenceRepository.findBy(
+                        eligiblePreferences,
+                        query -> query.as(UserPreferenceRepository.UserIdProjection.class).all()
+                )
                 .stream()
-                .collect(Collectors.toMap(UserPreference::getUserId, pref -> pref));
+                .map(UserPreferenceRepository.UserIdProjection::getUserId)
+                .collect(Collectors.toSet());
+        eligibleUserIds.remove(currentUser.getId());
+
+        if (eligibleUserIds.isEmpty()) {
+            if ((clubMemberUserIds == null || clubMemberUserIds.contains(currentUser.getId()))
+                    && myPresence.getLastUpdated() != null
+                    && myPresence.getLastUpdated().isAfter(activeThreshold)) {
+                response.add(mapToVisibleUserResponse(myPresence));
+            }
+            return ApiResponse.success(response, "Visible users fetched successfully.");
+        }
+
+        Set<Integer> presenceUserIds = new HashSet<>(eligibleUserIds);
+        if (clubMemberUserIds == null || clubMemberUserIds.contains(currentUser.getId())) {
+            presenceUserIds.add(currentUser.getId());
+        }
+        List<UserPresence> presences = userPresenceRepository
+                .findByUserIdInAndLastUpdatedAfter(presenceUserIds, activeThreshold);
 
         for (UserPresence presence : presences) {
             Integer targetUserId = presence.getUser().getId();
@@ -190,8 +221,7 @@ public class UserPresenceService {
                 continue;
             }
 
-            UserPreference preference = preferencesMap.get(targetUserId);
-            if (preference == null || preference.getShowPresence() == ShowPresence.OFF) {
+            if (!eligibleUserIds.contains(targetUserId)) {
                 continue;
             }
 
@@ -285,14 +315,14 @@ public class UserPresenceService {
     // ---------------------------------------------------------
 
     private PresenceResponse mapToPresenceResponse(UserPresence presence) {
-        String visibility = ShowPresence.PUBLIC.name();
+        String visibility = VisibilityScope.CONNECTIONS.name();
 
         UserPreference preference = userPreferenceRepository
                 .findById(presence.getUser().getId())
                 .orElse(null);
 
         if (preference != null) {
-            visibility = preference.getShowPresence().name();
+            visibility = preference.getVisibilityType().name();
         }
 
         UserProfile profile = userProfileRepository
