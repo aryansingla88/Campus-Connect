@@ -148,14 +148,28 @@ class MapViewModel(
     }
 
     fun startPresenceSession() {
-        if (mapSessionActive) return
+        Log.d(
+            "PresenceDiagnostics",
+            "startPresenceSession entered mapSessionActive=$mapSessionActive pollingJobActive=${presencePollingJob?.isActive == true} mode=${_uiState.value.mode}"
+        )
+        if (mapSessionActive) {
+            Log.d("PresenceDiagnostics", "startPresenceSession earlyReturn=already_active")
+            return
+        }
         mapSessionActive = true
         startPresenceUploadWorker()
         startPresencePolling(refreshImmediately = presenceSessionStarted)
     }
 
     fun stopPresenceSession() {
-        if (!mapSessionActive) return
+        Log.d(
+            "PresenceDiagnostics",
+            "stopPresenceSession entered mapSessionActive=$mapSessionActive pollingJobActive=${presencePollingJob?.isActive == true} mode=${_uiState.value.mode}"
+        )
+        if (!mapSessionActive) {
+            Log.d("PresenceDiagnostics", "stopPresenceSession earlyReturn=already_inactive")
+            return
+        }
         Log.d("CampusLocation", "tracking stop requested")
         mapSessionActive = false
         presencePollingJob?.cancel()
@@ -208,7 +222,14 @@ class MapViewModel(
         }.getOrNull()
 
     private fun startPresencePolling(refreshImmediately: Boolean) {
-        if (presencePollingJob?.isActive == true) return
+        Log.d(
+            "PresenceDiagnostics",
+            "startPresencePolling entered mapSessionActive=$mapSessionActive pollingJobActive=${presencePollingJob?.isActive == true} refreshImmediately=$refreshImmediately mode=${_uiState.value.mode}"
+        )
+        if (presencePollingJob?.isActive == true) {
+            Log.d("PresenceDiagnostics", "startPresencePolling earlyReturn=already_active")
+            return
+        }
         presencePollingJob = viewModelScope.launch {
             if (refreshImmediately) {
                 refreshVisibleUsers()
@@ -233,20 +254,41 @@ class MapViewModel(
     }
 
     private suspend fun refreshVisibleUsers(): Boolean {
+        Log.d(
+            "PresenceDiagnostics",
+            "refreshVisibleUsers entered mapSessionActive=$mapSessionActive pollingJobActive=${presencePollingJob?.isActive == true} mode=${_uiState.value.mode}"
+        )
         val sessionVersion = SessionManager.sessionVersion.value
-        if (SessionManager.getToken().isNullOrBlank()) return false
+        if (SessionManager.getToken().isNullOrBlank()) {
+            Log.d("PresenceDiagnostics", "refreshVisibleUsers earlyReturn=missing_auth")
+            return false
+        }
         if (!resolveCurrentUserIdentity(sessionVersion)) {
             Log.w("CampusMapMarkers", "Cannot resolve signed-in identity; remote user markers suppressed")
+            Log.w("PresenceDiagnostics", "GET /map/presence skipped reason=identity_unresolved")
+            Log.d("PresenceDiagnostics", "refreshVisibleUsers earlyReturn=identity_unresolved")
             markerCache[MarkerType.USER] = emptyList()
             loadedMarkerTypes += MarkerType.USER
             return false
         }
         val result = repository.getMarkers(MarkerType.USER)
-        if (!mapSessionActive || SessionManager.sessionVersion.value != sessionVersion) return false
-        val fetched = result.getOrNull() ?: return false
+        if (!mapSessionActive) {
+            Log.d("PresenceDiagnostics", "refreshVisibleUsers earlyReturn=map_session_inactive_after_request")
+            return false
+        }
+        if (SessionManager.sessionVersion.value != sessionVersion) {
+            Log.d("PresenceDiagnostics", "refreshVisibleUsers earlyReturn=session_changed_after_request")
+            return false
+        }
+        val fetched = result.getOrElse { error ->
+            Log.w("PresenceDiagnostics", "GET /map/presence mappingResult=failed error=${error.javaClass.simpleName}")
+            Log.d("PresenceDiagnostics", "refreshVisibleUsers earlyReturn=repository_failure")
+            return false
+        }
         // The local blue dot is the only marker for the signed-in account. Some backend
         // responses include the caller in /map/presence, so remove that account from remote users.
         val remoteUsers = filterRemoteUserMarkers(fetched, currentUserId, currentUsername)
+        logPresenceSelfFilter("poll", fetched, remoteUsers, currentUserId, currentUsername)
         markerCache[MarkerType.USER] = remoteUsers.map(::positionMarker)
         loadedMarkerTypes += MarkerType.USER
 
@@ -383,6 +425,31 @@ class MapViewModel(
     private fun withJitter(delayMillis: Long): Long =
         (delayMillis * Random.nextDouble(0.8, 1.2)).toLong().coerceAtLeast(1L)
 
+    /** Temporary count-only diagnostics; remove after the empty remote-marker issue is located. */
+    private fun logPresenceSelfFilter(
+        source: String,
+        before: List<MapMarker>,
+        after: List<MapMarker>,
+        authenticatedUserId: Int?,
+        authenticatedUsername: String?
+    ) {
+        val selfMatchCount = before.count { marker ->
+            marker is UserMarkerData && if (authenticatedUserId != null) {
+                marker.sourceId == authenticatedUserId
+            } else if (!authenticatedUsername.isNullOrBlank()) {
+                marker.username.equals(authenticatedUsername, ignoreCase = true)
+            } else {
+                false
+            }
+        }
+        Log.d(
+            "PresenceDiagnostics",
+            "selfFilter source=$source beforeCount=${before.size} afterCount=${after.size} " +
+                "removedCount=${before.size - after.size} selfMatchCount=$selfMatchCount " +
+                "identityAvailable=${authenticatedUserId != null || !authenticatedUsername.isNullOrBlank()}"
+        )
+    }
+
     override fun onCleared() {
         stopPresenceSession()
         locationCoordinator.stop()
@@ -430,6 +497,10 @@ class MapViewModel(
     }
 
     private fun loadMarkersForMode(mode: MapMode) {
+        Log.d(
+            "PresenceDiagnostics",
+            "loadMarkersForMode entered requestedMode=$mode currentMode=${_uiState.value.mode} mapSessionActive=$mapSessionActive pollingJobActive=${presencePollingJob?.isActive == true}"
+        )
         markerLoadJob?.cancel()
         userFilterJob?.cancel()
         userFilterRequestId++
@@ -466,6 +537,7 @@ class MapViewModel(
         )
 
         if (missingTypes.isEmpty()) {
+            Log.d("PresenceDiagnostics", "loadMarkersForMode earlyReturn=no_missing_marker_types requestedMode=$mode")
             publishModeMarkers(mode, markerTypes)
             return
         }
@@ -487,7 +559,10 @@ class MapViewModel(
                     }
                 }.awaitAll()
                 }
-            if (requestId != markerLoadRequestId) return@launch
+            if (requestId != markerLoadRequestId) {
+                Log.d("PresenceDiagnostics", "loadMarkersForMode earlyReturn=request_superseded requestedMode=$mode")
+                return@launch
+            }
 
             var errorMessage: String? = null
             results.forEach { (type, result) ->
@@ -500,9 +575,15 @@ class MapViewModel(
                     } else {
                         markers
                     }
+                    if (type == MarkerType.USER) {
+                        logPresenceSelfFilter("initial", markers, visibleMarkers, currentUserId, currentUsername)
+                    }
                     markerCache[type] = visibleMarkers.map(::positionMarker)
                     loadedMarkerTypes += type
                 }.onFailure { error ->
+                    if (type == MarkerType.USER) {
+                        Log.w("PresenceDiagnostics", "GET /map/presence source=initial mappingResult=failed error=${error.javaClass.simpleName}")
+                    }
                     if (errorMessage == null) {
                         errorMessage = error.message ?: "Unable to load map markers"
                     }

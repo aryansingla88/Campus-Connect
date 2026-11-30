@@ -5,8 +5,7 @@ import androidx.compose.runtime.*
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 import com.example.campusconnect.feature.profile.model.PublicUserProfile
@@ -70,41 +69,58 @@ class ViewProfileViewModel(
     // ---------------------------------------------------------
 
     private fun loadViewedProfile() {
+        loadProfileRequest()
+        loadStatsRequest()
+    }
+
+    fun retryProfileLoad() = loadProfileRequest()
+
+    fun retryStatsLoad() = loadStatsRequest()
+
+    private fun loadProfileRequest() {
+        if (isProfileLoading || hasLoadedProfile) return
+        isProfileLoading = true
+        profileLoadError = null
         viewModelScope.launch {
-            isLoading = true
-            errorMessage = null
-
             try {
-                coroutineScope {
-
-                    val profileRequest =
-                        async {
-                            repository.getProfile(userId)
-                        }
-
-                    val statsRequest =
-                        async {
-                            repository.getUserStats(userId)
-                        }
-
-                    profileRequest.await()
-                        .onSuccess {
-                            profile = it
-                        }
-                        .onFailure {
-                            errorMessage = it.message
-                        }
-
-                    statsRequest.await()
-                        .onSuccess {
-                            stats = it
-                        }
-                        .onFailure {
-                            errorMessage = it.message
-                        }
-                }
+                repository.getProfile(userId)
+                    .onSuccess {
+                        profile = it
+                        hasLoadedProfile = true
+                    }
+                    .onFailure {
+                        profileLoadError = it.message ?: "Couldn't load profile."
+                    }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                profileLoadError = error.message ?: "Couldn't load profile."
             } finally {
-                isLoading = false
+                isProfileLoading = false
+            }
+        }
+    }
+
+    private fun loadStatsRequest() {
+        if (isStatsLoading || hasLoadedStats) return
+        isStatsLoading = true
+        statsLoadError = null
+        viewModelScope.launch {
+            try {
+                repository.getUserStats(userId)
+                    .onSuccess {
+                        stats = it
+                        hasLoadedStats = true
+                    }
+                    .onFailure {
+                        statsLoadError = it.message ?: "Couldn't load profile stats."
+                    }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                statsLoadError = error.message ?: "Couldn't load profile stats."
+            } finally {
+                isStatsLoading = false
             }
         }
     }

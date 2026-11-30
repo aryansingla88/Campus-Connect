@@ -52,7 +52,22 @@ abstract class BaseProfileViewModel(
     val medals = mutableStateListOf<ProfileHonor>()
     val interests = mutableStateListOf<Interest>()
 
-    var isLoading by mutableStateOf(false)
+    var isProfileLoading by mutableStateOf(false)
+        protected set
+
+    var isStatsLoading by mutableStateOf(false)
+        protected set
+
+    var hasLoadedProfile by mutableStateOf(false)
+        protected set
+
+    var hasLoadedStats by mutableStateOf(false)
+        protected set
+
+    var profileLoadError by mutableStateOf<String?>(null)
+        protected set
+
+    var statsLoadError by mutableStateOf<String?>(null)
         protected set
 
     var errorMessage by mutableStateOf<String?>(null)

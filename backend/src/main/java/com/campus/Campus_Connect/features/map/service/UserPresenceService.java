@@ -74,9 +74,14 @@ public class UserPresenceService {
             );
 
             if (distanceMoved < MOVEMENT_THRESHOLD_METERS) {
+                // Refresh presence freshness even when coordinate noise is below the
+                // movement threshold. The coordinates remain unchanged, but this is
+                // still a successful heartbeat for remote presence queries.
+                presence.setLastUpdated(LocalDateTime.now());
+                UserPresence refreshedPresence = userPresenceRepository.save(presence);
                 return ApiResponse.success(
-                        mapToPresenceResponse(presence),
-                        "Location skipped (Movement too small)."
+                        mapToPresenceResponse(refreshedPresence),
+                        "Presence heartbeat refreshed; coordinates unchanged."
                 );
             }
         }
@@ -322,7 +327,10 @@ public class UserPresenceService {
                 .orElse(null);
 
         if (preference != null) {
-            visibility = preference.getVisibilityType().name();
+            // A null scope/value is the centralized Public representation.
+            visibility = preference.getVisibilityType() == null
+                    ? null
+                    : preference.getVisibilityType().name();
         }
 
         UserProfile profile = userProfileRepository

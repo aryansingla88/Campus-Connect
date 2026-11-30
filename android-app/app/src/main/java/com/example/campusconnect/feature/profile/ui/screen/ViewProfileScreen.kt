@@ -103,7 +103,9 @@ fun ViewProfileScreen(
             // Profile Header
             //-------------------------------
 
-            ProfileHeader(
+            if (vm.isProfileLoading && !vm.hasLoadedProfile) {
+                ProfileSkeleton(showHeader = true, showBody = false)
+            } else if (vm.hasLoadedProfile) ProfileHeader(
                 entityId = vm.profile.userId,
                 avatarUrl = vm.profile.avatarUrl,
                 displayName = vm.profile.fullName,
@@ -162,14 +164,16 @@ fun ViewProfileScreen(
             // Profile Stats
             //-------------------------------
 
-            StatsRow(
+            if (vm.isStatsLoading && !vm.hasLoadedStats) {
+                ProfileStatsSkeleton()
+            } else if (vm.hasLoadedStats) StatsRow(
                 connectionCount = vm.stats.connectionCount,
                 honorCount = vm.stats.honorCount,
                 clubCount = vm.stats.clubCount,
                 interestCount = vm.stats.interestCount,
                 activePanel = vm.activePanel,
                 onStatClick = vm::togglePanel
-            )
+            ) else ProfileLoadError(vm.statsLoadError, vm::retryStatsLoad)
 
             //-------------------------------
             // Profile Content / Panels
@@ -257,12 +261,18 @@ fun ViewProfileScreen(
                         //-------------------------------
 
                         null -> {
-                            ProfileContent(
-                                profile = vm.profile,
-                                mode = ProfileMode.VIEW,
-                                isEditMode = false,
-                                hostels = vm.hostels
-                            )
+                            if (vm.isProfileLoading && !vm.hasLoadedProfile) {
+                                ProfileSkeleton(showHeader = false)
+                            } else if (!vm.hasLoadedProfile) {
+                                ProfileLoadError(vm.profileLoadError, vm::retryProfileLoad)
+                            } else {
+                                ProfileContent(
+                                    profile = vm.profile,
+                                    mode = ProfileMode.VIEW,
+                                    isEditMode = false,
+                                    hostels = vm.hostels
+                                )
+                            }
                         }
                     }
                 }

@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
@@ -30,10 +31,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.campusconnect.core.ui.theme.HintColor
 import com.example.campusconnect.core.ui.theme.OrangeLight
 import com.example.campusconnect.core.ui.theme.OrangePrimary
 import com.example.campusconnect.feature.posts.models.VoteType
+
+/** Idle (unselected) arrow / count colour on the white pills. */
+private val VoteIdleColor = Color(0xFF535353)
 
 @Composable
 fun VoteSection(
@@ -76,10 +79,8 @@ fun ActionRowSeparator() {
 
 @Composable
 fun CommentCountButton(commentCount: Int) {
-    val shape = RoundedCornerShape(15.dp)
-    val hasComments = commentCount > 0
-    val contentColor = if (hasComments) OrangePrimary else HintColor
-    val borderColor = if (hasComments) OrangePrimary else HintColor.copy(alpha = 0.35f)
+    val shape = RoundedCornerShape(50)
+    val contentColor = if (commentCount > 0) OrangePrimary else VoteIdleColor
     Box(
         modifier = Modifier
             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
@@ -90,26 +91,26 @@ fun CommentCountButton(commentCount: Int) {
     ) {
         Row(
             modifier = Modifier
-                .widthIn(min = 48.dp)
-                .height(30.dp)
+                .widthIn(min = 56.dp)
+                .height(34.dp)
+                .shadow(3.dp, shape, clip = false)
                 .clip(shape)
-                .background(if (hasComments) OrangeLight else Color.White)
-                .border(1.dp, borderColor, shape)
-                .padding(horizontal = 6.dp),
+                .background(Color.White)
+                .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             androidx.compose.material3.Icon(
                 imageVector = Icons.Outlined.ChatBubbleOutline,
                 contentDescription = null,
                 tint = contentColor,
-                modifier = Modifier.size(17.dp)
+                modifier = Modifier.size(19.dp)
             )
             Text(
                 text = commentCount.toString(),
                 color = contentColor,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold
             )
         }
     }
@@ -124,9 +125,9 @@ private fun VoteButton(
     enabled: Boolean,
     onClick: () -> Unit
 ) {
-    val shape = RoundedCornerShape(15.dp)
-    val activeColor = if (enabled && selected) OrangePrimary else HintColor
-    val borderColor = if (enabled && selected) OrangePrimary else HintColor.copy(alpha = 0.28f)
+    val shape = RoundedCornerShape(50)
+    val active = enabled && selected
+    val activeColor = if (active) OrangePrimary else VoteIdleColor
 
     Box(
         modifier = Modifier
@@ -136,18 +137,19 @@ private fun VoteButton(
     ) {
         Row(
             modifier = Modifier
-                .widthIn(min = 48.dp)
-                .height(29.dp)
+                .widthIn(min = 56.dp)
+                .height(34.dp)
+                .shadow(if (active) 0.dp else 3.dp, shape, clip = false)
                 .clip(shape)
-                .background(if (enabled && selected) OrangeLight else Color.White)
-                .border(1.dp, borderColor, shape)
-                .padding(horizontal = 6.dp),
+                .background(if (active) OrangeLight else Color.White)
+                .then(if (active) Modifier.border(1.dp, OrangePrimary, shape) else Modifier)
+                .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Canvas(
                 modifier = Modifier
-                    .size(17.dp)
+                    .size(19.dp)
                     .semantics { this.contentDescription = contentDescription }
             ) {
                 val width = size.width
@@ -204,9 +206,9 @@ private fun VoteButton(
             }
             Text(
                 text = count.toString(),
-                color = if (enabled && selected) OrangePrimary else HintColor,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Medium
+                color = activeColor,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold
             )
         }
     }

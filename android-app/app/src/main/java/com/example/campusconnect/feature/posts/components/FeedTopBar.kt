@@ -1,6 +1,9 @@
 package com.example.campusconnect.feature.posts.components
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 
@@ -34,7 +37,6 @@ import com.example.campusconnect.core.components.AppAvatar
 
 @Composable
 fun FeedTopBar(
-    currentTitle: String,
     onSearchClick: () -> Unit = {},
     onBackClick: (() -> Unit)? = null,
     showSearchButton: Boolean = true,
@@ -50,7 +52,7 @@ fun FeedTopBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 8.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (onBackClick != null) {
@@ -63,30 +65,37 @@ fun FeedTopBar(
                     }
                 }
                 if (currentUserId != null) {
-                    IconButton(
-                        onClick = onCurrentUserClick,
-                        modifier = Modifier.semantics { contentDescription = "Open your profile" }
+                    // Orange ring around the avatar, as in the reference design.
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .border(2.dp, OrangePrimary, CircleShape)
+                            .padding(3.dp)
+                            .clip(CircleShape)
+                            .clickable(onClick = onCurrentUserClick)
+                            .semantics { contentDescription = "Open your profile" }
                     ) {
                         AppAvatar(
                             entityId = currentUserId,
                             displayName = currentUserDisplayName,
                             imageUrl = currentUserAvatarUrl,
-                            size = 32.dp
+                            size = 42.dp
                         )
                     }
-                    Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(12.dp))
                 }
                 Text(
                     modifier = Modifier.weight(1f),
                     text = buildAnnotatedString {
-                        withStyle(SpanStyle(color = OrangePrimary)) { append("CC") }
-                        withStyle(SpanStyle(color = LabelColor)) { append(" Discussions") }
+                        withStyle(SpanStyle(color = FeedAccentOrange)) { append("CC") }
+                        withStyle(SpanStyle(color = Color(0xFF14110F))) { append(" Discussions") }
                     },
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                Spacer(Modifier.width(8.dp))
                 Surface(
                     color = Color.White,
                     shape = RoundedCornerShape(16.dp),
@@ -128,21 +137,6 @@ fun FeedTopBar(
             }
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Surface(color = OrangePrimary, shape = RoundedCornerShape(50)) {
-                Text(
-                    text = currentTitle,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp),
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleSmall
-                )
-            }
-        }
     }
 }
 

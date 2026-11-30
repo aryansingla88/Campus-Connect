@@ -1,17 +1,8 @@
 package com.example.campusconnect.feature.posts.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -23,28 +14,21 @@ import androidx.compose.ui.unit.dp
 import com.example.campusconnect.core.ui.theme.ErrorRed
 import com.example.campusconnect.core.ui.theme.HintColor
 import com.example.campusconnect.feature.posts.models.Post
-import com.example.campusconnect.feature.posts.models.PostTag
-import com.example.campusconnect.feature.posts.models.PostTagCount
 
 @Composable
 fun GeneralPostsContent(
-    posts: List<Post>, searchResults: List<Post>, tags: List<PostTag>, tagCounts: List<PostTagCount>?,
-    isLoading: Boolean, error: String?, isLoadingTags: Boolean, tagsError: String?,
-    isLoadingTagCounts: Boolean, tagCountsError: String?, isSearching: Boolean, searchError: String?,
-    searchVisible: Boolean, searchQuery: String, selectedTopicId: Int?, topicRowVisible: Boolean,
+    posts: List<Post>, searchResults: List<Post>,
+    isLoading: Boolean, error: String?, isSearching: Boolean, searchError: String?,
+    searchVisible: Boolean, searchQuery: String, selectedTopicId: Int?, isTrending: Boolean,
     listState: LazyListState, profileUserId: Int?, voteError: String?,
-    onTopicSelected: (Int?) -> Unit, onPostClick: (Post) -> Unit, onUpvote: (Post) -> Unit,
+    votingPostIds: Set<Int>,
+    onPostClick: (Post) -> Unit, onUpvote: (Post) -> Unit,
     onDownvote: (Post) -> Unit, onEdit: (Post) -> Unit, onDelete: (Post) -> Unit,
     onAuthorClick: (Int) -> Unit
 ) {
-    AnimatedVisibility(visible = topicRowVisible, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-        Column {
-            TopicChipsRow(tags, tagCounts, isLoadingTagCounts, isLoadingTags, tagCountsError, selectedTopicId, onTopicSelected)
-            tagsError?.let { Text("Topics unavailable: $it") }
-            Spacer(Modifier.fillMaxWidth().height(6.dp))
-        }
-    }
-    val filteredPosts = posts.filter { selectedTopicId == null || it.tags.any { tag -> tag.id == selectedTopicId } }
+    val sourcePosts = if (searchVisible) searchResults else posts
+    val filteredPosts = sourcePosts.filter { selectedTopicId == null || it.tags.any { tag -> tag.id == selectedTopicId } }
+        .let { if (isTrending) it.rankTrending(Post::upvotes, Post::downvotes, Post::commentCount) else it }
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp), state = listState,
         verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(top = 6.dp, bottom = 12.dp)
@@ -57,14 +41,17 @@ fun GeneralPostsContent(
                     query.length < 2 -> Text("Enter at least 2 characters to search.", color = HintColor)
                     isSearching -> Text("Searching…", color = HintColor)
                     searchError != null -> Text(searchError, color = ErrorRed)
-                    else -> Text("${searchResults.size} ${if (searchResults.size == 1) "result" else "results"} for “$query”", color = HintColor)
+                    else -> Text("${filteredPosts.size} ${if (filteredPosts.size == 1) "result" else "results"} for “$query”", color = HintColor)
                 }
             }
             if (searchQuery.trim().length >= 2 && !isSearching && searchError == null && searchResults.isEmpty()) {
                 item(key = "search-no-results") { Text("No matching posts found.", color = HintColor) }
             }
-            items(searchResults, key = { "search-post-${it.id}" }) { post ->
-                PostCard(post = post, commentCount = post.commentCount, searchHighlightQuery = searchQuery,
+            if (searchQuery.trim().length >= 2 && !isSearching && searchError == null && filteredPosts.isEmpty() && searchResults.isNotEmpty()) {
+                item(key = "search-filter-empty") { Text("No posts match this filter.", color = HintColor) }
+            }
+            items(filteredPosts, key = { "search-post-${it.id}" }) { post ->
+                PostCard(post = post, commentCount = post.commentCount, isVoting = post.id in votingPostIds, searchHighlightQuery = searchQuery,
                     onClick = { onPostClick(post) }, onUpvoteClick = { onUpvote(post) }, onDownvoteClick = { onDownvote(post) },
                     onDeleteClick = { onDelete(post) }, onEditClick = { onEdit(post) }, onAuthorClick = onAuthorClick)
             }
@@ -76,7 +63,7 @@ fun GeneralPostsContent(
             item { Text(if (selectedTopicId == null) if (profileUserId == null) "No posts yet." else "No posts for this user." else "No posts for this topic.", color = HintColor) }
         } else {
             items(filteredPosts) { post ->
-                PostCard(post = post, commentCount = post.commentCount, onClick = { onPostClick(post) },
+                PostCard(post = post, commentCount = post.commentCount, isVoting = post.id in votingPostIds, onClick = { onPostClick(post) },
                     onUpvoteClick = { onUpvote(post) }, onDownvoteClick = { onDownvote(post) },
                     onDeleteClick = { onDelete(post) }, onEditClick = { onEdit(post) }, onAuthorClick = onAuthorClick)
             }

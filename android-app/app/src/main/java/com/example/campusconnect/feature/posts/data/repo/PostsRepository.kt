@@ -25,6 +25,7 @@ interface PostsRepository {
 
     suspend fun getGeneralTagCounts(): Result<List<PostTagCount>>
 
+
     suspend fun getEventsAvailableForPost(): Result<List<PostEvent>>
 
     suspend fun getEventCategories(): Result<List<PostEventCategory>>
