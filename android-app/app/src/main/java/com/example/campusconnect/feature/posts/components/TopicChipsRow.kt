@@ -62,8 +62,8 @@ fun TopicChipsRow(
                     val solidWidthFraction = (fireStart + fireDiameter) / (fireStart + fadeWidth)
                     val fadeBrush = Brush.horizontalGradient(
                         colorStops = arrayOf(
-                            0f to PostsBackground,
-                            solidWidthFraction to PostsBackground,
+                            0f to FeedWarmSurfaceColor,
+                            solidWidthFraction to FeedWarmSurfaceColor,
                             1f to Color.Transparent
                         ),
                         startX = 0f,
