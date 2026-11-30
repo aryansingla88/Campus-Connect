@@ -1,5 +1,8 @@
 package com.example.campusconnect.feature.posts.screens
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,6 +19,7 @@ import androidx.compose.material3.Scaffold
 // and the bottom navigation tabs-> general, evens, custom
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 //LaunchedEffect in androidx.compose.runtime is used to perform side effects inside a Composable function using a coroutine.
 import androidx.compose.runtime.getValue
@@ -29,9 +33,13 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.core.view.WindowCompat
 import com.example.campusconnect.core.session.SessionManager
 import com.example.campusconnect.core.ui.theme.HintColor
 import com.example.campusconnect.core.ui.theme.OrangeLight
@@ -65,8 +73,24 @@ fun GeneralFeedScreen(
     viewModel: FeedViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val localView = LocalView.current
+    val window = LocalContext.current.findActivity()?.window
     val currentUserId = remember { SessionManager.getAuthenticatedUserId() }
     val scope = rememberCoroutineScope()
+
+    // The reference feed uses the warm surface behind its status icons. Scope
+    // this styling to the Posts feed and restore the app theme on navigation away.
+    DisposableEffect(window, localView) {
+        val previousStatusColor = window?.statusBarColor
+        val insetsController = window?.let { WindowCompat.getInsetsController(it, localView) }
+        val previousLightStatusBar = insetsController?.isAppearanceLightStatusBars
+        window?.statusBarColor = FeedWarmSurfaceColor.toArgb()
+        insetsController?.isAppearanceLightStatusBars = true
+        onDispose {
+            if (window != null && previousStatusColor != null) window.statusBarColor = previousStatusColor
+            if (previousLightStatusBar != null) insetsController.isAppearanceLightStatusBars = previousLightStatusBar
+        }
+    }
 
     var selectedTab by rememberSaveable { mutableIntStateOf(initialTab) }
     var showSearch by rememberSaveable { mutableStateOf(false) }
@@ -195,4 +219,13 @@ fun GeneralFeedScreen(
         onConfirmEventPost = { event -> event.postId?.let { postId -> scope.launch { if (viewModel.deleteEventPost(postId).isSuccess) selectedEventForDelete = null } } },
         onDismissErrors = { viewModel.clearDeleteErrors(); selectedPostForDelete = null; selectedEventForDelete = null }
     )
+}
+
+private fun Context.findActivity(): Activity? {
+    var current = this
+    while (current is ContextWrapper) {
+        if (current is Activity) return current
+        current = current.baseContext
+    }
+    return current as? Activity
 }
