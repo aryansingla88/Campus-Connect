@@ -15,6 +15,7 @@ data class SettingsItem(
     val icon: ImageVector,
     val iconTint: Color,
     val iconBackground: Color,
+    val enabled: Boolean = true,
     val isDestructive: Boolean = false
 )
 
@@ -84,7 +85,8 @@ object SettingsContent {
                     subtitle = "Add or remove your social profiles",
                     icon = Icons.Outlined.Link,
                     iconTint = IconBlue,
-                    iconBackground = IconBlueBg
+                    iconBackground = IconBlueBg,
+                    enabled = false
                 )
             )
         ),
@@ -98,7 +100,8 @@ object SettingsContent {
                     subtitle = "Manage your notification preferences",
                     icon = Icons.Outlined.NotificationsNone,
                     iconTint = IconRed,
-                    iconBackground = IconRedBg
+                    iconBackground = IconRedBg,
+                    enabled = false
                 ),
                 SettingsItem(
                     id = SettingsItemId.LOCATION_TRACKING_MODE,
@@ -136,7 +139,8 @@ object SettingsContent {
                     subtitle = "View and manage your app data",
                     icon = Icons.Outlined.Storage,
                     iconTint = IconBlue,
-                    iconBackground = IconBlueBg
+                    iconBackground = IconBlueBg,
+                    enabled = false
                 ),
                 SettingsItem(
                     id = SettingsItemId.PRIVACY_SECURITY,
@@ -144,7 +148,8 @@ object SettingsContent {
                     subtitle = "Learn how we protect your data",
                     icon = Icons.Outlined.Shield,
                     iconTint = IconGreen,
-                    iconBackground = IconGreenBg
+                    iconBackground = IconGreenBg,
+                    enabled = false
                 )
             )
         ),

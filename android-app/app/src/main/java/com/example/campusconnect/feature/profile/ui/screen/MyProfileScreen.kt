@@ -170,12 +170,11 @@ fun MyProfileScreen(
                                 icon = Icons.Outlined.Close,
                                 onClick = vm::cancelEditing
                             ),
-                            BottomBarButton(
+                        ) + if (vm.hasLoadedProfile) listOf(BottomBarButton(
                                 text = "Save Changes",
                                 icon = Icons.Outlined.Check,
                                 onClick = vm::saveProfileChanges
-                            )
-                        )
+                            )) else emptyList()
                     )
                 }
 
@@ -252,7 +251,9 @@ fun MyProfileScreen(
             // Profile Header
             //-------------------------------
 
-            ProfileHeader(
+            if (vm.isProfileLoading && !vm.hasLoadedProfile) {
+                ProfileSkeleton(showHeader = true, showBody = false)
+            } else if (vm.hasLoadedProfile) ProfileHeader(
                 entityId = currentProfile.userId,
                 avatarUrl = currentProfile.avatarUrl,
                 avatarUri = vm.selectedAvatarUri,
@@ -306,7 +307,9 @@ fun MyProfileScreen(
             val profileInteractionLocked =
                 vm.isEditMode || vm.activeManagePanel != null
 
-            StatsRow(
+            if (vm.isStatsLoading && !vm.hasLoadedStats) {
+                ProfileStatsSkeleton()
+            } else if (vm.hasLoadedStats) StatsRow(
                 connectionCount = vm.stats.connectionCount,
                 honorCount = vm.stats.honorCount,
                 clubCount = vm.stats.clubCount,
@@ -314,7 +317,7 @@ fun MyProfileScreen(
                 activePanel = vm.activePanel,
                 enabled = !profileInteractionLocked,
                 onStatClick = vm::togglePanel
-            )
+            ) else ProfileLoadError(vm.statsLoadError, vm::retryStatsLoad)
 
             //-------------------------------
             // Profile Content / Panels
@@ -467,16 +470,22 @@ fun MyProfileScreen(
                         //-------------------------------
 
                         else -> {
-                            ProfileContent(
-                                profile = currentProfile,
-                                mode = ProfileMode.OWN,
-                                isEditMode = vm.isEditMode,
-                                onValueChange = vm::updateEditableProfile,
-                                hostels = vm.hostels,
-                                hostelsLoading = vm.hostelsLoading,
-                                hostelsError = vm.hostelsError,
-                                onRetryHostels = vm::loadHostelOptions
-                            )
+                            if (vm.isProfileLoading && !vm.hasLoadedProfile) {
+                                ProfileSkeleton(showHeader = false)
+                            } else if (!vm.hasLoadedProfile) {
+                                ProfileLoadError(vm.profileLoadError, vm::retryProfileLoad)
+                            } else {
+                                ProfileContent(
+                                    profile = currentProfile,
+                                    mode = ProfileMode.OWN,
+                                    isEditMode = vm.isEditMode,
+                                    onValueChange = vm::updateEditableProfile,
+                                    hostels = vm.hostels,
+                                    hostelsLoading = vm.hostelsLoading,
+                                    hostelsError = vm.hostelsError,
+                                    onRetryHostels = vm::loadHostelOptions
+                                )
+                            }
                         }
                     }
                 }

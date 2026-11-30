@@ -166,6 +166,10 @@ fun MapScreen(
     val mapIsActive = isFeatureActive && lifecycleStarted && uiState.mode != MapMode.POSTER
 
     LaunchedEffect(mapIsActive) {
+        Log.d(
+            "PresenceDiagnostics",
+            "MapScreen mapSessionEffect entered mapIsActive=$mapIsActive featureActive=$isFeatureActive lifecycleStarted=$lifecycleStarted mode=${uiState.mode}"
+        )
         if (mapIsActive) {
             viewModel.startPresenceSession()
         } else {

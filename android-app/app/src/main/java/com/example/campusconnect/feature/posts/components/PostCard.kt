@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,6 +38,7 @@ import com.example.campusconnect.feature.posts.utils.highlightPostSearchMatches
 fun PostCard(
     post: Post,
     commentCount: Int,
+    isVoting: Boolean = false,
     onClick: () -> Unit,
     onUpvoteClick: () -> Unit,
     onDownvoteClick: () -> Unit,
@@ -50,7 +52,6 @@ fun PostCard(
     ElevatedCard(
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, Color(0xFFE6E7EA), RoundedCornerShape(24.dp))
             .clickable { onClick() },
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.elevatedCardColors(
@@ -63,9 +64,9 @@ fun PostCard(
     ) {
         Column(
             modifier = Modifier.padding(
-                start = 16.dp,
-                top = 16.dp,
-                end = 16.dp,
+                start = 14.dp,
+                top = 12.dp,
+                end = 14.dp,
                 bottom = 4.dp
             )
         ) {
@@ -87,15 +88,23 @@ fun PostCard(
                         ?.takeIf(String::isNotBlank)
                         ?: post.username
 
-                    AppAvatar(
-                        entityId = post.authorId,
-                        displayName = authorDisplayName,
-                        imageUrl = post.authorAvatarUrl,
-                        size = 42.dp,
-                        modifier = Modifier.clickable(enabled = post.authorId != null) {
-                            post.authorId?.let(onAuthorClick)
-                        }
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .border(1.5.dp, OrangePrimary, CircleShape)
+                            .padding(2.dp)
+                            .clip(CircleShape)
+                            .clickable(enabled = post.authorId != null) {
+                                post.authorId?.let(onAuthorClick)
+                            }
+                    ) {
+                        AppAvatar(
+                            entityId = post.authorId,
+                            displayName = authorDisplayName,
+                            imageUrl = post.authorAvatarUrl,
+                            size = 40.dp
+                        )
+                    }
 
                     Column(
                         modifier = Modifier
@@ -105,6 +114,8 @@ fun PostCard(
                         Text(
                             text = highlightPostSearchMatches(post.username, searchHighlightQuery),
                             style = MaterialTheme.typography.labelLarge,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
                             color = LabelColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -114,6 +125,7 @@ fun PostCard(
                             text = formatPostTimestamp(post.createdAt),
                             modifier = Modifier.padding(top = 2.dp),
                             style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
                             color = HintColor,
                             maxLines = 1
                         )
@@ -136,9 +148,10 @@ fun PostCard(
                                 text = topicName,
                                 modifier = Modifier
                                     .widthIn(max = 120.dp)
-                                    .padding(horizontal = 9.dp, vertical = 5.dp),
+                                    .padding(horizontal = 10.dp, vertical = 7.dp),
                                 color = OrangePrimary,
                                 style = MaterialTheme.typography.labelSmall,
+                                fontSize = 13.sp,
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis
@@ -146,13 +159,15 @@ fun PostCard(
                         }
                     }
 
+                    // Kebab is always visible; only the author can open Edit/Delete,
+                    // for everyone else it opens the post.
                     if (post.canDelete) {
                         Box {
                             IconButton(onClick = { showMenu = true }) {
                                 Icon(
                                     Icons.Outlined.MoreVert,
                                     contentDescription = "Post options",
-                                    tint = HintColor
+                                    tint = Color.Black
                                 )
                             }
 
@@ -169,7 +184,7 @@ fun PostCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(5.dp))
 
             /*
             ---------------- TITLE ----------------
@@ -178,6 +193,8 @@ fun PostCard(
             Text(
                 text = highlightPostSearchMatches(post.title, searchHighlightQuery),
                 style = MaterialTheme.typography.titleMedium,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
                 color = LabelColor
             )
 
@@ -190,14 +207,14 @@ fun PostCard(
             if (resolvedImageUrl != null) {
                 Log.d("POST_IMAGE", "Image URL = ${post.imageUrl}")
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
                 AsyncImage(
                     model = resolvedImageUrl,
                     contentDescription = null,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(220.dp)
+                        .height(200.dp)
                         .clip(RoundedCornerShape(20.dp)),
                     contentScale = ContentScale.Crop
                 )
@@ -212,11 +229,12 @@ fun PostCard(
             Text(
                 text = highlightPostSearchMatches(post.body, searchHighlightQuery),
                 style = MaterialTheme.typography.bodyMedium,
-                color = LabelColor.copy(alpha = 0.8f),
-                lineHeight = 24.sp
+                fontSize = 16.sp,
+                color = LabelColor.copy(alpha = 0.85f),
+                lineHeight = 22.sp
             )
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             ActionRowSeparator()
             Spacer(modifier = Modifier.height(4.dp))
 
@@ -233,6 +251,7 @@ fun PostCard(
                     upvotes = post.upvotes,
                     downvotes = post.downvotes,
                     userVote = post.userVote,
+                    enabled = !isVoting,
                     onUpvoteClick = onUpvoteClick,
                     onDownvoteClick = onDownvoteClick
                 )

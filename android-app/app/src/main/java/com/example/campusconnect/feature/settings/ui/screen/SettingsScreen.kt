@@ -96,6 +96,7 @@ fun SettingsScreen(
     }
 
     fun handleClick(item: SettingsItem) {
+        if (!item.enabled) return
         when {
             item.id == SettingsItemId.LOCATION_VISIBILITY -> vm.openLocationVisibility()
             item.id == SettingsItemId.LOCATION_TRACKING_MODE -> vm.openSheet(SettingsSheet.LOCATION_TRACKING_MODE)

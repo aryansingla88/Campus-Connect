@@ -1,5 +1,6 @@
 package com.example.campusconnect.feature.map.data.repo
 
+import android.util.Log
 import com.example.campusconnect.core.network.RetrofitClient
 import com.example.campusconnect.feature.metadata.poi.PoiRepository
 import com.example.campusconnect.feature.map.data.mapper.MapEventMapper
@@ -7,6 +8,7 @@ import com.example.campusconnect.feature.map.data.mapper.MapPoiMapper
 import com.example.campusconnect.feature.map.data.mapper.MapUserMapper
 import com.example.campusconnect.feature.map.data.remote.MapApi
 import com.example.campusconnect.feature.map.data.remote.request.UpdatePresenceRequest
+import com.example.campusconnect.feature.map.data.remote.response.UserMapResponse
 import com.example.campusconnect.feature.metadata.eventcategories.remote.EventCategoryApi
 import com.example.campusconnect.feature.map.mapengine.model.MarkerType
 import com.example.campusconnect.feature.map.model.EventFilter
@@ -37,12 +39,7 @@ class ApiMapRepo(
         when (type) {
             MarkerType.USER -> {
                 val response = api.getVisibleUsers(clubId)
-                requireData(
-                    response.success,
-                    response.message,
-                    response.data,
-                    "Unable to load users"
-                ).map(MapUserMapper::toMarker)
+                mapVisibleUsers(response, "typed", failOnUnsuccessfulResponse = true)
             }
 
             MarkerType.POI -> {
@@ -129,12 +126,17 @@ class ApiMapRepo(
         poiCategory: String?
     ): List<MapMarker> = coroutineScope {
         val users = async {
-            runCatching {
+            val responseResult = runCatching {
                 api.getVisibleUsers(clubId)
-            }.getOrNull()
-                ?.takeIf { it.success }
-                ?.data.orEmpty()
-                .map(MapUserMapper::toMarker)
+            }
+            responseResult.exceptionOrNull()?.let { error ->
+                Log.w(PRESENCE_DIAGNOSTICS_TAG, "GET /map/presence source=combined transportFailure=${error.javaClass.simpleName}")
+            }
+            responseResult.getOrNull()
+                ?.let { response ->
+                    mapVisibleUsers(response, "combined", failOnUnsuccessfulResponse = false)
+                }
+                .orEmpty()
         }
 
         val pois = async {
@@ -153,6 +155,45 @@ class ApiMapRepo(
         }
 
         users.await() + pois.await() + events.await()
+    }
+
+    /** Temporary response diagnostics; remove after the empty remote-marker issue is located. */
+    private fun mapVisibleUsers(
+        response: com.example.campusconnect.core.network.ApiResponse<List<UserMapResponse>>,
+        source: String,
+        failOnUnsuccessfulResponse: Boolean
+    ): List<MapMarker> {
+        val users = response.data
+        Log.d(
+            PRESENCE_DIAGNOSTICS_TAG,
+            "GET /map/presence source=$source success=${response.success} dataPresent=${users != null} returnedCount=${users?.size ?: 0}"
+        )
+        users.orEmpty().forEachIndexed { index, user ->
+            Log.d(
+                PRESENCE_DIAGNOSTICS_TAG,
+                "GET /map/presence source=$source entry=$index idValid=${user.userId > 0} " +
+                    "usernamePresent=${user.username.isNotBlank()} " +
+                    "coordinatesFinite=${user.latitude.isFinite() && user.longitude.isFinite()} " +
+                    "insideCampusFieldPresent=${user.insideCampus != null}"
+            )
+        }
+
+        if (!response.success || users == null) {
+            Log.d(PRESENCE_DIAGNOSTICS_TAG, "GET /map/presence source=$source mappedCount=0 mappingSkipped=true")
+            if (!failOnUnsuccessfulResponse) return emptyList()
+        }
+        val mapped = if (failOnUnsuccessfulResponse) {
+            requireData(response.success, response.message, users, "Unable to load users")
+                .map(MapUserMapper::toMarker)
+        } else {
+            users.orEmpty().map(MapUserMapper::toMarker)
+        }
+        Log.d(PRESENCE_DIAGNOSTICS_TAG, "GET /map/presence source=$source mappedCount=${mapped.size}")
+        return mapped
+    }
+
+    private companion object {
+        const val PRESENCE_DIAGNOSTICS_TAG = "PresenceDiagnostics"
     }
 
     override suspend fun getUserProfile(

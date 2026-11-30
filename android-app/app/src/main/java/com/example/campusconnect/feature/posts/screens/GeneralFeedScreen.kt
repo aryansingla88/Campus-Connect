@@ -3,21 +3,19 @@ package com.example.campusconnect.feature.posts.screens
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Scaffold
 // this "scaffold" function is responsible for the top ribbon
 // and the bottom navigation tabs-> general, evens, custom
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -28,11 +26,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -43,14 +40,14 @@ import androidx.core.view.WindowCompat
 import com.example.campusconnect.core.session.SessionManager
 import com.example.campusconnect.core.visibility.VisibilityApiConfiguration
 import com.example.campusconnect.core.visibility.VisibilityScope
-import com.example.campusconnect.core.ui.theme.HintColor
-import com.example.campusconnect.core.ui.theme.OrangeLight
-import com.example.campusconnect.core.ui.theme.OrangePrimary
-import com.example.campusconnect.core.ui.theme.PostsBackground
 import com.example.campusconnect.feature.posts.components.EventPostsContent
+import com.example.campusconnect.feature.posts.components.FloatingFeedTabBar
+import com.example.campusconnect.feature.posts.components.GradientCreatePostFab
 import com.example.campusconnect.feature.posts.components.FeedDeleteDialogs
 import com.example.campusconnect.feature.posts.components.FeedSearchBar
 import com.example.campusconnect.feature.posts.components.FeedTopBar
+import com.example.campusconnect.feature.posts.components.FeedTopicFilterRow
+import com.example.campusconnect.feature.posts.components.TopicFilterOption
 import com.example.campusconnect.feature.posts.components.FeedWarmSurfaceColor
 import com.example.campusconnect.feature.posts.components.FeedWaveBackground
 import com.example.campusconnect.feature.posts.components.GeneralPostsContent
@@ -58,6 +55,7 @@ import com.example.campusconnect.feature.posts.components.CustomPostsContent
 import com.example.campusconnect.feature.posts.components.CustomPostVisibilityDialog
 import com.example.campusconnect.feature.posts.models.Post
 import com.example.campusconnect.feature.posts.models.PostEvent
+import com.example.campusconnect.feature.posts.models.PostTagCount
 import com.example.campusconnect.feature.posts.models.VoteType
 import com.example.campusconnect.feature.posts.viewmodel.FeedViewModel
 import kotlinx.coroutines.delay
@@ -101,28 +99,45 @@ fun GeneralFeedScreen(
     var showCustomVisibilityDialog by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedTopicId by rememberSaveable { mutableStateOf<Int?>(null) }
-    var topicRowVisible by rememberSaveable { mutableStateOf(true) }
+    var selectedCustomTopicId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var selectedEventCategoryId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var isTrendingSelected by rememberSaveable { mutableStateOf(false) }
+    var topicRowVisible by remember { mutableStateOf(true) }
     var selectedPostForDelete by remember { mutableStateOf<Post?>(null) }
     var selectedEventForDelete by remember { mutableStateOf<PostEvent?>(null) }
-    val generalListState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val generalListState = rememberLazyListState()
+    val eventListState = rememberLazyListState()
+    val customListState = rememberLazyListState()
+    val selectedListState = when (selectedTab) {
+        1 -> eventListState
+        2 -> customListState
+        else -> generalListState
+    }
+    var observedRefreshTrigger by remember(profileUserId) { mutableIntStateOf(refreshTrigger) }
 
-    LaunchedEffect(refreshTrigger, profileUserId) { viewModel.loadFeed(profileUserId) }
+    LaunchedEffect(refreshTrigger, profileUserId, selectedTab) {
+        val forceRefresh = observedRefreshTrigger != refreshTrigger
+        observedRefreshTrigger = refreshTrigger
+        viewModel.loadFeed(profileUserId, selectedTab, forceRefresh)
+    }
     LaunchedEffect(currentUserId) { if (currentUserId != null) viewModel.loadCurrentUserProfile() }
-    LaunchedEffect(generalListState) {
-        var previousIndex = generalListState.firstVisibleItemIndex
-        var previousOffset = generalListState.firstVisibleItemScrollOffset
-        snapshotFlow { Triple(generalListState.firstVisibleItemIndex, generalListState.firstVisibleItemScrollOffset, generalListState.isScrollInProgress) }
-            .collect { (index, offset, scrolling) ->
-                if (scrolling) when {
-                    index > previousIndex || (index == previousIndex && offset > previousOffset) -> topicRowVisible = false
-                    index < previousIndex || (index == previousIndex && offset < previousOffset) -> topicRowVisible = true
-                }
-                previousIndex = index
-                previousOffset = offset
+    LaunchedEffect(selectedTab, selectedListState) {
+        topicRowVisible = true
+        var previousIndex = selectedListState.firstVisibleItemIndex
+        var previousOffset = selectedListState.firstVisibleItemScrollOffset
+        snapshotFlow {
+            Triple(selectedListState.firstVisibleItemIndex, selectedListState.firstVisibleItemScrollOffset, selectedListState.isScrollInProgress)
+        }.collect { (index, offset, scrolling) ->
+            if (scrolling) when {
+                index > previousIndex || (index == previousIndex && offset > previousOffset) -> topicRowVisible = false
+                index < previousIndex || (index == previousIndex && offset < previousOffset) -> topicRowVisible = true
             }
+            previousIndex = index
+            previousOffset = offset
+        }
     }
     LaunchedEffect(showSearch, searchQuery, selectedTab, profileUserId) {
-        viewModel.prepareSearch(searchQuery)
+        viewModel.prepareSearch(searchQuery, selectedTab)
         val query = searchQuery.trim()
         if (!showSearch || query.length < 2 || selectedTab !in 0..2) return@LaunchedEffect
         delay(300)
@@ -136,77 +151,110 @@ fun GeneralFeedScreen(
     }
 
     Scaffold(
+        containerColor = FeedWarmSurfaceColor,
         floatingActionButton = {
             if (profileUserId == null) {
-                FloatingActionButton(onClick = {
+                GradientCreatePostFab(onClick = {
                     when (selectedTab) {
                         2 -> showCustomVisibilityDialog = true
                         1 -> onCreatePostClick("EVENTS", VisibilityApiConfiguration(scope = null, value = null))
                         else -> onCreatePostClick("GENERAL", VisibilityApiConfiguration(VisibilityScope.PUBLIC))
                     }
-                }, containerColor = OrangePrimary) {
-                    Icon(Icons.Outlined.Add, contentDescription = "Create post", tint = Color.White)
-                }
+                })
             }
         },
         bottomBar = {
-            NavigationBar(containerColor = Color.White) {
-                listOf("General", "Events", "Custom").forEachIndexed { index, label ->
-                    NavigationBarItem(
-                        selected = selectedTab == index,
-                        onClick = { closeSearch(); selectedTab = index },
-                        colors = NavigationBarItemDefaults.colors(selectedTextColor = OrangePrimary, selectedIconColor = OrangePrimary,
-                            indicatorColor = OrangeLight, unselectedTextColor = HintColor),
-                        label = { Text(label) }, icon = {}
-                    )
-                }
-            }
+            FloatingFeedTabBar(selectedTab = selectedTab, onTabSelected = { closeSearch(); selectedTab = it })
         }
     ) { padding ->
-        Box(Modifier.fillMaxSize().background(if (selectedTab in 0..1) FeedWarmSurfaceColor else PostsBackground)) {
-            if (selectedTab in 0..1) FeedWaveBackground()
-            when (selectedTab) {
-                0 -> androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(padding)) {
-                    if (showSearch) {
-                        FeedSearchBar(query = searchQuery, onQueryChange = { searchQuery = it }, onBack = ::closeSearch)
-                        FeedTopBar(currentTitle = if (profileUserId == null) "General" else "Profile Posts", showSearchButton = false, showBrand = false)
-                    } else {
-                        FeedTopBar(currentTitle = if (profileUserId == null) "General" else "Profile Posts",
-                            onSearchClick = { showSearch = true }, onBackClick = onBackClick.takeIf { profileUserId != null },
-                            currentUserId = currentUserId, currentUserDisplayName = uiState.currentUserDisplayName,
-                            currentUserAvatarUrl = uiState.currentUserAvatarUrl,
-                            onCurrentUserClick = { currentUserId?.let(onUserProfileClick) })
-                    }
-                    GeneralPostsContent(
-                        posts = uiState.posts, searchResults = uiState.generalSearchResults, tags = uiState.tags, tagCounts = uiState.tagCounts,
-                        isLoading = uiState.isLoadingPosts, error = uiState.postsError, isLoadingTags = uiState.isLoadingTags,
-                        tagsError = uiState.tagsError, isLoadingTagCounts = uiState.isLoadingTagCounts, tagCountsError = uiState.tagCountsError,
-                        isSearching = uiState.isSearching, searchError = uiState.searchError, searchVisible = showSearch, searchQuery = searchQuery,
-                        selectedTopicId = selectedTopicId, topicRowVisible = topicRowVisible, listState = generalListState,
-                        profileUserId = profileUserId, voteError = uiState.voteError,
-                        onTopicSelected = { selectedTopicId = it },
+        Box(Modifier.fillMaxSize().background(FeedWarmSurfaceColor)) {
+            FeedWaveBackground()
+            androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(padding)) {
+                if (showSearch) {
+                    FeedSearchBar(query = searchQuery, onQueryChange = { searchQuery = it }, onBack = ::closeSearch)
+                }
+                FeedTopBar(
+                    onSearchClick = { showSearch = true },
+                    onBackClick = onBackClick.takeIf { profileUserId != null },
+                    showSearchButton = !showSearch,
+                    currentUserId = currentUserId,
+                    currentUserDisplayName = uiState.currentUserDisplayName,
+                    currentUserAvatarUrl = uiState.currentUserAvatarUrl,
+                    onCurrentUserClick = { currentUserId?.let(onUserProfileClick) }
+                )
+
+                val options = when (selectedTab) {
+                        1 -> uiState.eventCategories.map { category ->
+                            TopicFilterOption(
+                                category.id, category.name,
+                                uiState.eventPosts.count { it.categoryId == category.id }.toLong()
+                            )
+                        }
+                        2 -> uiState.tags.map { tag ->
+                            TopicFilterOption(
+                                tag.id, tag.name,
+                                uiState.customPosts.count { post -> post.tags.any { it.id == tag.id } }.toLong()
+                            )
+                        }
+                        else -> {
+                            val counts = uiState.tagCounts.orEmpty().associateBy(PostTagCount::id)
+                            uiState.tags.map { tag ->
+                                TopicFilterOption(
+                                    tag.id, tag.name, counts[tag.id]?.postCount
+                                )
+                            }
+                        }
+                }
+                val selectedFilter = when (selectedTab) {
+                        1 -> selectedEventCategoryId
+                        2 -> selectedCustomTopicId
+                        else -> selectedTopicId
+                }
+                AnimatedVisibility(
+                    visible = topicRowVisible,
+                    enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+                    exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top)
+                ) {
+                    FeedTopicFilterRow(
+                        options = options,
+                        isLoading = if (selectedTab == 1) uiState.isLoadingEventCategories else uiState.isLoadingTags,
+                        selectedTopic = selectedFilter,
+                        trendingSelected = isTrendingSelected,
+                        onTrendingSelected = { isTrendingSelected = !isTrendingSelected },
+                        onTopicSelected = { id ->
+                            if (id == null) isTrendingSelected = false
+                            when (selectedTab) {
+                                1 -> selectedEventCategoryId = id
+                                2 -> selectedCustomTopicId = id
+                                else -> selectedTopicId = id
+                            }
+                        },
+                        allTopicsLabel = when (selectedTab) { 1 -> "Events"; 2 -> "Custom"; else -> "General" }
+                    )
+                }
+
+                when (selectedTab) {
+                    0 -> GeneralPostsContent(
+                        posts = uiState.posts, searchResults = uiState.generalSearchResults,
+                        isLoading = uiState.isLoadingPosts, error = uiState.postsError,
+                        isSearching = uiState.isSearching, searchError = uiState.searchError,
+                        searchVisible = showSearch, searchQuery = searchQuery,
+                        selectedTopicId = selectedTopicId, isTrending = isTrendingSelected,
+                        listState = generalListState, profileUserId = profileUserId, voteError = uiState.voteError,
+                        votingPostIds = uiState.votingPostKeys.filter { it.startsWith("general:") }.mapNotNull { it.substringAfter(':').toIntOrNull() }.toSet(),
                         onPostClick = { post -> if (showSearch) closeSearch(); onPostClick(post.id, "GENERAL") },
                         onUpvote = { post -> scope.launch { viewModel.voteGeneralPost(post, VoteType.UPVOTE) } },
                         onDownvote = { post -> scope.launch { viewModel.voteGeneralPost(post, VoteType.DOWNVOTE) } },
                         onEdit = { onEditPostClick(it.id) }, onDelete = { selectedPostForDelete = it; viewModel.clearDeleteErrors() },
                         onAuthorClick = onUserProfileClick
                     )
-                }
-                1 -> androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(padding)) {
-                    if (showSearch) {
-                        FeedSearchBar(query = searchQuery, onQueryChange = { searchQuery = it }, onBack = ::closeSearch)
-                        FeedTopBar(currentTitle = if (profileUserId == null) "Events" else "Profile Events", showSearchButton = false, showBrand = false)
-                    } else {
-                        FeedTopBar(currentTitle = if (profileUserId == null) "Events" else "Profile Events",
-                            onSearchClick = { showSearch = true }, onBackClick = onBackClick.takeIf { profileUserId != null },
-                            currentUserId = currentUserId, currentUserDisplayName = uiState.currentUserDisplayName,
-                            currentUserAvatarUrl = uiState.currentUserAvatarUrl,
-                            onCurrentUserClick = { currentUserId?.let(onUserProfileClick) })
-                    }
-                    EventPostsContent(
-                        events = uiState.eventPosts, searchResults = uiState.eventSearchResults, isLoading = uiState.isLoadingEvents,
-                        error = uiState.eventsError, searchVisible = showSearch, searchQuery = searchQuery, isSearching = uiState.isSearching,
+                    1 -> EventPostsContent(
+                        events = uiState.eventPosts, searchResults = uiState.eventSearchResults,
+                        isLoading = uiState.isLoadingEvents, error = uiState.eventsError,
+                        searchVisible = showSearch, searchQuery = searchQuery, isSearching = uiState.isSearching,
                         searchError = uiState.searchError, votingPostIds = uiState.votingEventPostIds, voteError = uiState.voteError,
+                        selectedCategoryId = selectedEventCategoryId, isTrending = isTrendingSelected,
+                        listState = eventListState,
                         profileUserId = profileUserId, onRegister = { onRegisterEventClick(it.id) },
                         onOpen = { event -> event.postId?.let { if (showSearch) closeSearch(); onPostClick(it, "EVENTS") } },
                         onEdit = { it.postId?.let(onEditPostClick) }, onDelete = { selectedEventForDelete = it; viewModel.clearDeleteErrors() },
@@ -214,23 +262,14 @@ fun GeneralFeedScreen(
                         onDownvote = { event -> scope.launch { viewModel.voteEventPost(event, VoteType.DOWNVOTE) } },
                         onOrganizerClick = onUserProfileClick
                     )
-                }
-                else -> androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(padding)) {
-                    if (showSearch) {
-                        FeedSearchBar(query = searchQuery, onQueryChange = { searchQuery = it }, onBack = ::closeSearch)
-                        FeedTopBar(currentTitle = if (profileUserId == null) "Custom" else "Profile Custom Posts", showSearchButton = false, showBrand = false)
-                    } else {
-                        FeedTopBar(currentTitle = if (profileUserId == null) "Custom" else "Profile Custom Posts",
-                            onSearchClick = { showSearch = true }, onBackClick = onBackClick.takeIf { profileUserId != null },
-                            currentUserId = currentUserId, currentUserDisplayName = uiState.currentUserDisplayName,
-                            currentUserAvatarUrl = uiState.currentUserAvatarUrl,
-                            onCurrentUserClick = { currentUserId?.let(onUserProfileClick) })
-                    }
-                    CustomPostsContent(
+                    else -> CustomPostsContent(
                         posts = uiState.customPosts, searchResults = uiState.customSearchResults,
                         isLoading = uiState.isLoadingCustomPosts, error = uiState.customPostsError,
                         searchVisible = showSearch, searchQuery = searchQuery, isSearching = uiState.isSearching,
                         searchError = uiState.searchError, profileUserId = profileUserId, voteError = uiState.voteError,
+                        votingPostIds = uiState.votingPostKeys.filter { it.startsWith("custom:") }.mapNotNull { it.substringAfter(':').toIntOrNull() }.toSet(),
+                        selectedTopicId = selectedCustomTopicId, isTrending = isTrendingSelected,
+                        listState = customListState,
                         onPostClick = { post -> if (showSearch) closeSearch(); onPostClick(post.id, "CUSTOM") },
                         onUpvote = { post -> scope.launch { viewModel.voteGeneralPost(post, VoteType.UPVOTE, custom = true) } },
                         onDownvote = { post -> scope.launch { viewModel.voteGeneralPost(post, VoteType.DOWNVOTE, custom = true) } },
