@@ -19,6 +19,8 @@ import java.util.Optional;
 @Repository
 public interface PostRepository extends JpaRepository<Post, Integer>, JpaSpecificationExecutor<Post> {
 
+    long countByCreator_IdAndDeletedAtIsNull(Integer creatorId);
+
     @Override
     @EntityGraph(attributePaths = {"creator", "creator.profile"})
     List<Post> findAll(Specification<Post> specification, Sort sort);

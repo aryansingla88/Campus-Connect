@@ -21,6 +21,9 @@ import com.campus.Campus_Connect.features.honor.service.BadgeEvaluatorService;
 import com.campus.Campus_Connect.features.honor.enums.StatisticType;
 import com.campus.Campus_Connect.features.notification.service.NotificationService;
 import com.campus.Campus_Connect.features.post.repository.PostRepository;
+import com.campus.Campus_Connect.features.registration.entity.EventRegistration;
+import com.campus.Campus_Connect.features.registration.entity.enums.RegistrationStatus;
+import com.campus.Campus_Connect.features.registration.repository.EventRegistrationRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,6 +46,7 @@ public class EventServiceImpl implements EventService {
     private final MediaStorageService mediaStorageService;
     private final NotificationService notificationService;
     private final PostRepository postRepository;
+    private final EventRegistrationRepository registrationRepository;
 
     @Override
     @Transactional
@@ -177,19 +181,6 @@ public class EventServiceImpl implements EventService {
 
         eventMemberRepository.save(creatorMember);
 
-        //For Badges--aryan
-        long hostedCount =
-                eventMemberRepository.countByUser_IdAndRole(
-                        creator.getId(),
-                        EventMemberRole.CREATOR
-                );
-
-        badgeEvaluatorService.evaluateBadges(
-                creator.getId(),
-                StatisticType.HOSTED_EVENTS,
-                Math.toIntExact(hostedCount)
-        );
-
         return ApiResponse.success(
                 eventMapper.toResponse(event),
                 "Event created successfully."
@@ -260,6 +251,10 @@ public class EventServiceImpl implements EventService {
 
         event = eventRepository.save(event);
 
+        if (event.getCreator() != null) {
+            badgeEvaluatorService.evaluateCurrentStatistic(event.getCreator().getId(), StatisticType.HOSTED_EVENTS);
+        }
+
         return ApiResponse.success(
                 eventMapper.toResponse(event),
                 "Event updated successfully."
@@ -279,7 +274,22 @@ public class EventServiceImpl implements EventService {
 
         permissionService.requireCreator(eventId);
 
+        Integer creatorId = event.getCreator() == null ? null : event.getCreator().getId();
+        List<Integer> confirmedRegistrantIds = registrationRepository.findByEventIdAndStatus(
+                        eventId, RegistrationStatus.CONFIRMED).stream()
+                .map(EventRegistration::getUser)
+                .filter(java.util.Objects::nonNull)
+                .map(User::getId)
+                .distinct()
+                .toList();
+
         eventRepository.delete(event);
+
+        if (creatorId != null) {
+            badgeEvaluatorService.evaluateCurrentStatistic(creatorId, StatisticType.HOSTED_EVENTS);
+        }
+        confirmedRegistrantIds.forEach(userId ->
+                badgeEvaluatorService.evaluateCurrentStatistic(userId, StatisticType.EVENTS_REGISTERED));
 
         return ApiResponse.success(
                 null,

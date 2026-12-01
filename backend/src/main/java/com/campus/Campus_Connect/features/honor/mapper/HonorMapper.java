@@ -23,13 +23,14 @@ public class HonorMapper {
 
     public MedalResponse toMedalResponse(
             HonorItem honor,
-            List<UserHonor> recipients
+            List<UserHonor> recipients,
+            String medalTitle
     ) {
 
         if (recipients.isEmpty()) {
 
             return MedalResponse.builder()
-                    .title(honor.getTitle())
+                    .title(medalTitle)
                     .awarded(false)
                     .recipient(null)
                     .build();
@@ -54,7 +55,7 @@ public class HonorMapper {
         }
 
         return MedalResponse.builder()
-                .title(honor.getTitle())
+                .title(medalTitle)
                 .awarded(true)
                 .recipient(recipient)
                 .build();

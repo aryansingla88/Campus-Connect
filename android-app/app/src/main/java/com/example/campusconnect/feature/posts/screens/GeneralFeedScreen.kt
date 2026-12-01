@@ -11,6 +11,8 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Scaffold
@@ -28,8 +30,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -102,7 +105,7 @@ fun GeneralFeedScreen(
     var selectedCustomTopicId by rememberSaveable { mutableStateOf<Int?>(null) }
     var selectedEventCategoryId by rememberSaveable { mutableStateOf<Int?>(null) }
     var isTrendingSelected by rememberSaveable { mutableStateOf(false) }
-    var topicRowVisible by remember { mutableStateOf(true) }
+    var topicRowVisible by rememberSaveable { mutableStateOf(true) }
     var selectedPostForDelete by remember { mutableStateOf<Post?>(null) }
     var selectedEventForDelete by remember { mutableStateOf<PostEvent?>(null) }
     val generalListState = rememberLazyListState()
@@ -212,25 +215,39 @@ fun GeneralFeedScreen(
                 }
                 AnimatedVisibility(
                     visible = topicRowVisible,
-                    enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
-                    exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top)
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut()
                 ) {
-                    FeedTopicFilterRow(
-                        options = options,
-                        isLoading = if (selectedTab == 1) uiState.isLoadingEventCategories else uiState.isLoadingTags,
-                        selectedTopic = selectedFilter,
-                        trendingSelected = isTrendingSelected,
-                        onTrendingSelected = { isTrendingSelected = !isTrendingSelected },
-                        onTopicSelected = { id ->
-                            if (id == null) isTrendingSelected = false
-                            when (selectedTab) {
-                                1 -> selectedEventCategoryId = id
-                                2 -> selectedCustomTopicId = id
-                                else -> selectedTopicId = id
-                            }
-                        },
-                        allTopicsLabel = when (selectedTab) { 1 -> "Events"; 2 -> "Custom"; else -> "General" }
-                    )
+                    androidx.compose.foundation.layout.Column {
+                        FeedTopicFilterRow(
+                            options = options,
+                            isLoading = if (selectedTab == 1) uiState.isLoadingEventCategories else uiState.isLoadingTags,
+                            selectedTopic = selectedFilter,
+                            trendingSelected = isTrendingSelected,
+                            onTrendingSelected = { isTrendingSelected = !isTrendingSelected },
+                            onTopicSelected = { id ->
+                                if (id == null) isTrendingSelected = false
+                                when (selectedTab) {
+                                    1 -> selectedEventCategoryId = id
+                                    2 -> selectedCustomTopicId = id
+                                    else -> selectedTopicId = id
+                                }
+                            },
+                            allTopicsLabel = when (selectedTab) { 1 -> "Events"; 2 -> "Custom"; else -> "General" }
+                        )
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(14.dp)
+                                .background(
+                                    Brush.verticalGradient(
+                                        0f to Color.Transparent,
+                                        0.55f to FeedWarmSurfaceColor.copy(alpha = 0.18f),
+                                        1f to FeedWarmSurfaceColor.copy(alpha = 0.72f)
+                                    )
+                                )
+                        )
+                    }
                 }
 
                 when (selectedTab) {

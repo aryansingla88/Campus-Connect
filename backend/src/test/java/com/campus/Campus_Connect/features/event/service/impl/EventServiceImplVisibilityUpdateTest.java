@@ -66,7 +66,7 @@ class EventServiceImplVisibilityUpdateTest {
         });
         EventPermissionService permissions = new EventPermissionService(members, null);
         service = new EventServiceImpl(eventRepository, new EventMapper(), members, permissions,
-                null, null, null, null, null);
+                null, null, null, null, null, null);
     }
 
     @AfterEach

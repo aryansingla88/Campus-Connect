@@ -12,6 +12,10 @@ public enum MedalType {
         this.title = title;
     }
 
+    public HonorType toHonorType() {
+        return HonorType.valueOf(name());
+    }
+
     public String getTitle() {
         return title;
     }

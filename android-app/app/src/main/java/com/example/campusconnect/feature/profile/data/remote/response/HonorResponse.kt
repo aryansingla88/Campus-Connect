@@ -6,7 +6,7 @@ data class HonorResponse(
 
     // Honor Item -------------------------------------------------------
 
-    @SerializedName("honor_id")
+    @SerializedName("honorId")
     val honorId: Int,
 
     @SerializedName("type")
@@ -18,13 +18,13 @@ data class HonorResponse(
     @SerializedName("subtitle")
     val subtitle: String?,
 
-    @SerializedName("icon_url")
+    @SerializedName("iconUrl")
     val iconUrl: String?,
 
     @SerializedName("condition")
     val condition: String?,
 
-    @SerializedName("event_id")
+    @SerializedName("eventId")
     val eventId: String?,
 
     // User Honor -------------------------------------------------------
@@ -32,6 +32,6 @@ data class HonorResponse(
     @SerializedName("priority")
     val priority: Int,
 
-    @SerializedName("awarded_at")
+    @SerializedName("awardedAt")
     val awardedAt: String,
 )

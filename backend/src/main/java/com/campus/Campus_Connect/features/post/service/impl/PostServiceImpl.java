@@ -29,6 +29,8 @@ import com.campus.Campus_Connect.features.post.repository.PostTagRepository;
 import com.campus.Campus_Connect.features.post.repository.PostVoteRepository;
 import com.campus.Campus_Connect.features.post.service.PostService;
 import com.campus.Campus_Connect.features.post.security.PostVisibilityAccessService;
+import com.campus.Campus_Connect.features.honor.enums.StatisticType;
+import com.campus.Campus_Connect.features.honor.service.BadgeEvaluatorService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -68,6 +70,7 @@ public class PostServiceImpl implements PostService {
     private final PostMapper postMapper;
 
     private final PostVisibilityAccessService postVisibilityAccessService;
+    private final BadgeEvaluatorService badgeEvaluatorService;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -360,6 +363,8 @@ public class PostServiceImpl implements PostService {
         // Save Post first
         Post savedPost = postRepository.save(post);
 
+        badgeEvaluatorService.evaluateCurrentStatistic(savedPost.getCreator().getId(), StatisticType.POSTS_CREATED);
+
         // Image
         if (request.getImage() != null && !request.getImage().isEmpty()) {
 
@@ -595,6 +600,9 @@ public class PostServiceImpl implements PostService {
             post.setContentRendered(null);
             post.setDeletedAt(LocalDateTime.now());
             postRepository.save(post);
+            if (!isEventPost && post.getCreator() != null) {
+                badgeEvaluatorService.evaluateCurrentStatistic(post.getCreator().getId(), StatisticType.POSTS_CREATED);
+            }
         }
 
     }
@@ -656,6 +664,8 @@ public class PostServiceImpl implements PostService {
                 .updatedAt(LocalDateTime.now())
                 .build();
         Comment savedComment = commentRepository.save(comment);
+
+        badgeEvaluatorService.evaluateCurrentStatistic(comment.getCreator().getId(), StatisticType.COMMENTS_POSTED);
 
         return postMapper.toCommentResponse(savedComment);
     }
@@ -739,6 +749,7 @@ public class PostServiceImpl implements PostService {
             comment.setContent("Comment deleted");
             comment.setDeletedAt(LocalDateTime.now());
             Comment savedComment = commentRepository.save(comment);
+            badgeEvaluatorService.evaluateCurrentStatistic(comment.getCreator().getId(), StatisticType.COMMENTS_POSTED);
             return CommentDeleteResponse.builder()
                     .commentId(commentId)
                     .retainedAsTombstone(true)
@@ -759,6 +770,8 @@ public class PostServiceImpl implements PostService {
             commentRepository.delete(parentComment);
             removedCommentIds.add(parentComment.getId());
         }
+
+        badgeEvaluatorService.evaluateCurrentStatistic(comment.getCreator().getId(), StatisticType.COMMENTS_POSTED);
 
         return CommentDeleteResponse.builder()
                 .commentId(commentId)
@@ -785,6 +798,7 @@ public class PostServiceImpl implements PostService {
         PostVote vote = postVoteRepository
                 .findByPostAndIdUserId(post, currentUserId)
                 .orElse(null);
+        boolean isNewVote = vote == null;
 
         if (vote == null) {
 
@@ -804,6 +818,9 @@ public class PostServiceImpl implements PostService {
         }
 
         postVoteRepository.save(vote);
+        if (isNewVote) {
+            badgeEvaluatorService.evaluateCurrentStatistic(currentUserId, StatisticType.VOTES_CAST);
+        }
     }
     @Transactional
     @Override
@@ -824,6 +841,7 @@ public class PostServiceImpl implements PostService {
         PostVote vote = postVoteRepository
                 .findByPostAndIdUserId(post, currentUserId)
                 .orElse(null);
+        boolean isNewVote = vote == null;
 
         if (vote == null) {
 
@@ -843,6 +861,9 @@ public class PostServiceImpl implements PostService {
         }
 
         postVoteRepository.save(vote);
+        if (isNewVote) {
+            badgeEvaluatorService.evaluateCurrentStatistic(currentUserId, StatisticType.VOTES_CAST);
+        }
     }
     @Transactional
     @Override
@@ -858,9 +879,12 @@ public class PostServiceImpl implements PostService {
         }
         postVisibilityAccessService.requireCustomPostAccess(post);
 
+        Integer userId = SecurityUtils.getCurrentUserId();
+        boolean hadVote = postVoteRepository.existsByPostAndIdUserId(post, userId);
         postVoteRepository.deleteByPostAndIdUserId(
                 post,
-                SecurityUtils.getCurrentUserId()
+                userId
         );
+        if (hadVote) badgeEvaluatorService.evaluateCurrentStatistic(userId, StatisticType.VOTES_CAST);
     }
 }

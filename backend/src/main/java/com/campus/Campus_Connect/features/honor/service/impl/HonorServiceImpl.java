@@ -115,10 +115,9 @@ public class HonorServiceImpl implements HonorService {
 
         HonorItem honor =
                 honorItemRepository
-                        .findByEvent_IdAndTypeAndTitle(
+                        .findByEvent_IdAndType(
                                 eventId,
-                                HonorType.MEDAL,
-                                medalType.getTitle()
+                                medalType.toHonorType()
                         )
                         .orElse(null);
 
@@ -135,7 +134,8 @@ public class HonorServiceImpl implements HonorService {
                 honor,
                 userHonorRepository.findAllByHonor_Id(
                         honor.getId()
-                )
+                ),
+                medalType.getTitle()
         );
     }
 
@@ -152,9 +152,9 @@ public class HonorServiceImpl implements HonorService {
                 eventRegistrationRepository.findByEventId(eventId);
 
         List<HonorItem> honors =
-                honorItemRepository.findAllByEventIdAndType(
+                honorItemRepository.findAllByEventIdAndTypeIn(
                         eventId,
-                        HonorType.MEDAL
+                        medalTypes()
                 );
 
         List<UserHonor> userHonors =
@@ -227,10 +227,9 @@ public class HonorServiceImpl implements HonorService {
                                 )
                         );
 
-        if (honorItemRepository.existsByEventIdAndTypeAndTitle(
+        if (honorItemRepository.existsByEventIdAndType(
                 eventId,
-                HonorType.MEDAL,
-                request.getMedalType().getTitle()
+                request.getMedalType().toHonorType()
         )) {
 
             throw new BadRequestException(
@@ -303,18 +302,24 @@ public class HonorServiceImpl implements HonorService {
 
         HonorItem honor =
                 honorItemRepository
-                        .findByIdAndEvent_Id(
+                        .findByIdAndEvent_IdAndTypeIn(
                                 honorId,
-                                eventId
+                                eventId,
+                                medalTypes()
                         )
                         .orElseThrow(() ->
                                 new ResourceNotFoundException(
                                         "Medal not found."
                                 ));
 
+        List<Integer> recipientIds = userHonorRepository.findUserIdsByHonorId(honorId);
         userHonorRepository.deleteByHonor_Id(
                 honorId
         );
+
+        // Re-evaluate current medal totals for users who held this medal.
+        recipientIds.stream().distinct()
+                .forEach(userId -> badgeEvaluatorService.evaluateCurrentStatistic(userId, StatisticType.MEDALS_WON));
 
         honorItemRepository.delete(
                 honor
@@ -417,11 +422,11 @@ public class HonorServiceImpl implements HonorService {
 
         HonorItem honor =
                 HonorItem.builder()
-                        .type(HonorType.MEDAL)
-                        .title(medalType.getTitle())
+                        .type(medalType.toHonorType())
+                        .title(event.getTitle())
                         .subtitle(
                                 registration.getTeam() == null
-                                        ? "SOLO"
+                                        ? "Solo"
                                         : registration.getTeam().getTeamName()
                         )
                         .event(event)
@@ -478,7 +483,8 @@ public class HonorServiceImpl implements HonorService {
                         )
                         .user(user)
                         .honor(honor)
-                        .priority(1)
+                        .priority(userHonorRepository.findMaxPriorityByUserAndHonorTypes(
+                                user.getId(), medalTypes()) + 1)
                         .awardedAt(Instant.now())
                         .build();
 
@@ -486,18 +492,7 @@ public class HonorServiceImpl implements HonorService {
                 userHonor
         );
 
-        // For Badges -- aryan
-        long medalCount =
-                userHonorRepository.countByUser_IdAndHonor_Type(
-                        user.getId(),
-                        HonorType.MEDAL
-                );
-
-        badgeEvaluatorService.evaluateBadges(
-                user.getId(),
-                StatisticType.MEDALS_WON,
-                Math.toIntExact(medalCount)
-        );
+        badgeEvaluatorService.evaluateCurrentStatistic(user.getId(), StatisticType.MEDALS_WON);
     }
 
 //    ------------------------------------------------------
@@ -546,12 +541,11 @@ public class HonorServiceImpl implements HonorService {
         HonorType honorType =
                 targetHonor.getHonor().getType();
 
-        List<UserHonor> honors =
-                userHonorRepository
-                        .findByUser_IdAndHonor_TypeOrderByPriorityAsc(
-                                currentUser.getId(),
-                                honorType
-                        );
+        List<UserHonor> honors = isMedalType(honorType)
+                ? userHonorRepository.findByUser_IdAndHonor_TypeInOrderByPriorityAsc(
+                        currentUser.getId(), medalTypes())
+                : userHonorRepository.findByUser_IdAndHonor_TypeOrderByPriorityAsc(
+                        currentUser.getId(), honorType);
 
         honors.remove(targetHonor);
 
@@ -589,11 +583,8 @@ public class HonorServiceImpl implements HonorService {
                         );
 
         List<UserHonor> medals =
-                userHonorRepository
-                        .findByUser_IdAndHonor_TypeOrderByPriorityAsc(
-                                userId,
-                                HonorType.MEDAL
-                        );
+                userHonorRepository.findByUser_IdAndHonor_TypeInOrderByPriorityAsc(
+                        userId, medalTypes());
 
         List<HonorResponse> badgeResponses =
                 badges.stream()
@@ -646,6 +637,14 @@ public class HonorServiceImpl implements HonorService {
                 honorPointsRepository.countUsersWithMorePoints(userId);
 
         return Math.toIntExact(usersWithMorePoints + 1);
+    }
+
+    private static List<HonorType> medalTypes() {
+        return List.of(HonorType.GOLD, HonorType.SILVER, HonorType.BRONZE);
+    }
+
+    private static boolean isMedalType(HonorType type) {
+        return type == HonorType.GOLD || type == HonorType.SILVER || type == HonorType.BRONZE;
     }
 
 

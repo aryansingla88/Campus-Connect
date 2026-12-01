@@ -13,9 +13,12 @@ import com.campus.Campus_Connect.features.connection.entity.ConnectionStatus;
 import com.campus.Campus_Connect.features.connection.entity.UserConnection;
 import com.campus.Campus_Connect.features.connection.entity.UserConnectionId;
 import com.campus.Campus_Connect.features.connection.repository.ConnectionRepository;
+import com.campus.Campus_Connect.features.honor.enums.StatisticType;
+import com.campus.Campus_Connect.features.honor.service.BadgeEvaluatorService;
 import com.campus.Campus_Connect.features.profile.entity.UserProfile;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 
 import java.util.ArrayList;
@@ -30,6 +33,7 @@ public class ConnectionService {
     private final ConnectionRepository connectionRepository;
     private final UserRepository userRepository;
     private final CourseRepository courseRepository;
+    private final BadgeEvaluatorService badgeEvaluatorService;
 
     public ApiResponse<List<ConnectionResponse>> getMyConnections() {
 
@@ -145,6 +149,7 @@ public class ConnectionService {
         );
     }
     //-----------------------
+    @Transactional
     public ApiResponse<Void> sendConnectionRequest(Integer userId) {
 
         User currentUser = SecurityUtils.getCurrentUser();
@@ -183,6 +188,7 @@ public class ConnectionService {
         return ApiResponse.success(null,"Connection request sent successfully.");
     }
     //-----------------------
+    @Transactional
     public ApiResponse<Void> acceptConnectionRequest(Integer userId) {
 
         User currentUser = SecurityUtils.getCurrentUser();
@@ -202,9 +208,12 @@ public class ConnectionService {
 
         connectionRepository.save(connection);
 
+        evaluateConnections(connection.getSender().getId(), connection.getReceiver().getId());
+
         return ApiResponse.success(null,"Connection request accepted successfully.");
     }
     //-----------------------
+    @Transactional
     public ApiResponse<Void> removeConnectionRequest(Integer userId) {
 
         User currentUser = SecurityUtils.getCurrentUser();
@@ -216,7 +225,9 @@ public class ConnectionService {
                 );
 
         if (sent.isPresent()) {
+            boolean wasConnected = sent.get().getStatus() == ConnectionStatus.CONNECTED;
             connectionRepository.delete(sent.get());
+            if (wasConnected) evaluateConnections(currentUser.getId(), userId);
             return ApiResponse.success(null,"Connection request removed successfully.");
         }
 
@@ -239,6 +250,7 @@ public class ConnectionService {
         );
     }
     //-----------------------
+    @Transactional
     public ApiResponse<Void> removeConnection(Integer userId) {
 
         User currentUser = SecurityUtils.getCurrentUser();
@@ -251,11 +263,19 @@ public class ConnectionService {
                         new ResourceNotFoundException("Connection not found."));
 
         connectionRepository.delete(connection);
+        if (connection.getStatus() == ConnectionStatus.CONNECTED) {
+            evaluateConnections(connection.getSender().getId(), connection.getReceiver().getId());
+        }
 
         return ApiResponse.success(
                 null,
                 "Connection removed successfully."
         );
+    }
+
+    private void evaluateConnections(Integer firstUserId, Integer secondUserId) {
+        badgeEvaluatorService.evaluateCurrentStatistic(firstUserId, StatisticType.CONNECTIONS);
+        badgeEvaluatorService.evaluateCurrentStatistic(secondUserId, StatisticType.CONNECTIONS);
     }
     //-----------------------
     public ApiResponse<List<ConnectionResponse>> searchUsers(String query) {

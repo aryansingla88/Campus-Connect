@@ -19,6 +19,8 @@ import com.campus.Campus_Connect.features.club.entity.enums.ClubMemberRole;
 import com.campus.Campus_Connect.features.club.entity.enums.ClubMemberStatus;
 import com.campus.Campus_Connect.features.club.repository.ClubMemberRepository;
 import com.campus.Campus_Connect.features.club.repository.ClubRepository;
+import com.campus.Campus_Connect.features.honor.enums.StatisticType;
+import com.campus.Campus_Connect.features.honor.service.BadgeEvaluatorService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,6 +36,7 @@ public class ClubService {
     private final ClubRepository clubRepository;
     private final ClubMemberRepository clubMemberRepository;
     private final UserRepository userRepository;
+    private final BadgeEvaluatorService badgeEvaluatorService;
 
     //------------------------------------------------------
     @Transactional(readOnly = true)
@@ -162,9 +165,11 @@ public class ClubService {
         membership.setMemberStatus(ClubMemberStatus.APPROVED);
         membership.setJoinedAt(now);
         membership.setUpdatedAt(now);
+        ClubMember approvedMembership = clubMemberRepository.save(membership);
+        badgeEvaluatorService.evaluateCurrentStatistic(userId, StatisticType.CLUBS);
 
         return ApiResponse.success(
-                toClubMemberRequestResponse(clubMemberRepository.save(membership)),
+                toClubMemberRequestResponse(approvedMembership),
                 "Club membership request approved successfully."
         );
     }
@@ -282,7 +287,11 @@ public class ClubService {
             return ApiResponse.failure("You are not associated with this club.");
         }
 
+        boolean wasApproved = member.getMemberStatus() == ClubMemberStatus.APPROVED;
         clubMemberRepository.delete(member);
+        if (wasApproved) {
+            badgeEvaluatorService.evaluateCurrentStatistic(currentUser.getId(), StatisticType.CLUBS);
+        }
 
         ClubMembershipResponse response = ClubMembershipResponse.builder()
                 .clubId(clubId)

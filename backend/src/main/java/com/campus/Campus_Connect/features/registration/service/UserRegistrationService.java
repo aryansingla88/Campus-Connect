@@ -31,6 +31,8 @@ import com.campus.Campus_Connect.features.registration.entity.enums.Registration
 import com.campus.Campus_Connect.features.registration.entity.enums.TeamRequestInitiator;
 import com.campus.Campus_Connect.features.registration.entity.enums.TeamRequestStatus;
 import com.campus.Campus_Connect.features.registration.repository.*;
+import com.campus.Campus_Connect.features.honor.enums.StatisticType;
+import com.campus.Campus_Connect.features.honor.service.BadgeEvaluatorService;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -54,6 +56,7 @@ public class UserRegistrationService {
     private final EventTeamRepository teamRepository;
     private final TeamRequestRepository teamRequestRepository;
     private final EventVisibilityAccessService eventVisibilityAccessService;
+    private final BadgeEvaluatorService badgeEvaluatorService;
 
     /** Initializes only the participant's draft. Team choice and answers are separate resumable steps. */
     @Transactional
@@ -683,6 +686,10 @@ public class UserRegistrationService {
             member.setSubmittedAt(submittedAt);
         }
         registrationRepository.saveAll(members);
+        if (target == RegistrationStatus.CONFIRMED) {
+            members.stream().map(member -> member.getUser().getId()).distinct()
+                    .forEach(id -> badgeEvaluatorService.evaluateCurrentStatistic(id, StatisticType.EVENTS_REGISTERED));
+        }
         return ApiResponse.success(toResponse(r), autoConfirm
                 ? "Registration automatically confirmed."
                 : "Registration submitted for host approval.");
@@ -745,27 +752,42 @@ public class UserRegistrationService {
         if (hasTeam) {
             if (team == null || r.getTeam() == null || !r.getTeam().getId().equals(team.getId()))
                 return ApiResponse.failure("Team membership changed; retry cancellation.");
+            boolean removedWasConfirmed = r.getStatus() == RegistrationStatus.CONFIRMED;
             long memberCount = registrationRepository.countByEventIdAndTeamIdAndStatusIn(
                     eventId, team.getId(), List.of(RegistrationStatus.PENDING, RegistrationStatus.WAITLISTED, RegistrationStatus.CONFIRMED));
             if (leader && memberCount > 1)
                 return ApiResponse.failure("Team leader cannot cancel while other participants remain assigned.");
             if (leader) {
+                List<Integer> confirmedUserIds = registrationRepository
+                        .findByEventIdAndTeamId(eventId, team.getId()).stream()
+                        .filter(member -> member.getStatus() == RegistrationStatus.CONFIRMED)
+                        .map(member -> member.getUser().getId()).toList();
                 teamRepository.delete(team);
+                confirmedUserIds.forEach(id -> badgeEvaluatorService.evaluateCurrentStatistic(id, StatisticType.EVENTS_REGISTERED));
             } else {
+                List<Integer> resetConfirmedUserIds = List.of();
                 registrationRepository.delete(r);
                 RegistrationConfig config = configRepository.findByEventId(eventId).orElse(null);
                 List<EventRegistration> remaining = registrationRepository.findByEventIdAndTeamId(eventId, team.getId());
                 if (config != null && !remaining.isEmpty() && remaining.size() < config.getMinTeamMembers()) {
+                    resetConfirmedUserIds = remaining.stream()
+                            .filter(member -> member.getStatus() == RegistrationStatus.CONFIRMED)
+                            .map(member -> member.getUser().getId()).toList();
                     for (EventRegistration member : remaining) {
                         member.setStatus(RegistrationStatus.PENDING);
                         member.setSubmittedAt(null);
                     }
                     registrationRepository.saveAll(remaining);
                 }
+                if (removedWasConfirmed) badgeEvaluatorService.evaluateCurrentStatistic(user.getId(), StatisticType.EVENTS_REGISTERED);
+                resetConfirmedUserIds.forEach(id -> badgeEvaluatorService.evaluateCurrentStatistic(id, StatisticType.EVENTS_REGISTERED));
                 return ApiResponse.success(null, "You left the team. The leader must resubmit if the team is below its minimum size.");
             }
         }
         registrationRepository.delete(r);
+        if (r.getStatus() == RegistrationStatus.CONFIRMED) {
+            badgeEvaluatorService.evaluateCurrentStatistic(user.getId(), StatisticType.EVENTS_REGISTERED);
+        }
         return ApiResponse.success(null, "Registration cancelled.");
     }
 
