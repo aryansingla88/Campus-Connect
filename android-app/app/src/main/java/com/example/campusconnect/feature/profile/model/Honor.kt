@@ -2,7 +2,9 @@ package com.example.campusconnect.feature.profile.model
 
 enum class HonorType {
     BADGE,
-    MEDAL
+    GOLD,
+    SILVER,
+    BRONZE
 }
 
 data class ProfileHonor(

@@ -16,6 +16,8 @@ import com.campus.Campus_Connect.features.registration.dto.response.*;
 import com.campus.Campus_Connect.features.registration.entity.*;
 import com.campus.Campus_Connect.features.registration.entity.enums.RegistrationStatus;
 import com.campus.Campus_Connect.features.registration.repository.*;
+import com.campus.Campus_Connect.features.honor.enums.StatisticType;
+import com.campus.Campus_Connect.features.honor.service.BadgeEvaluatorService;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -35,6 +37,7 @@ public class HostRegistrationService {
     private final RegistrationAnswerRepository answerRepository;
     private final RegistrationFieldRepository fieldRepository;
     private final RegistrationFieldOptionRepository optionRepository;
+    private final BadgeEvaluatorService badgeEvaluatorService;
 
     // ============================================================
     // CONFIGURATION
@@ -786,6 +789,10 @@ public class HostRegistrationService {
 
         for (EventRegistration item : affected) item.setStatus(targetStatus);
         registrationRepository.saveAll(affected);
+        if (targetStatus == RegistrationStatus.CONFIRMED) {
+            affected.stream().map(item -> item.getUser().getId()).distinct()
+                    .forEach(id -> badgeEvaluatorService.evaluateCurrentStatistic(id, StatisticType.EVENTS_REGISTERED));
+        }
         return ApiResponse.success(
                 RegistrationResponse.builder()
                         .registrationId(registration.getId())

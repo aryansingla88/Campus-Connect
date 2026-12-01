@@ -569,13 +569,13 @@ class MyProfileViewModel(
 
     private fun saveHonorPriorities() {
         viewModelScope.launch {
-            val reorderedHonors = badges + medals
-
-            reorderedHonors.forEachIndexed { index, honor ->
+            (badges + medals).forEach { honor ->
+                val collection = if (honor.type == HonorType.BADGE) badges else medals
+                val priority = collection.indexOfFirst { it.honorId == honor.honorId } + 1
                 repository
                     .updateHonorPriority(
                         honorId = honor.honorId,
-                        priority = index
+                        priority = priority
                     )
                     .onFailure {
                         errorMessage = it.message

@@ -1,11 +1,13 @@
 package com.campus.Campus_Connect.features.event.repository;
 
 import com.campus.Campus_Connect.features.event.entity.Event;
+import com.campus.Campus_Connect.features.event.entity.enums.ApprovalStatus;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import java.util.List;
+import java.util.Collection;
 
 
 public interface EventRepository extends JpaRepository<Event, Integer>, JpaSpecificationExecutor<Event> {
@@ -16,6 +18,11 @@ public interface EventRepository extends JpaRepository<Event, Integer>, JpaSpeci
 
     List<Event> findByCreator_Id(
             Integer creatorId
+    );
+
+    long countByCreator_IdAndApprovalStatusIn(
+            Integer creatorId,
+            Collection<ApprovalStatus> approvalStatuses
     );
 
     @Query("""

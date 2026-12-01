@@ -257,7 +257,9 @@ public class UserProfileService {
                 .showAge(showAge)
                 .showHonor(showHonor)
                 .headerBadges(showHonor ? getHeaderHonors(profile.getUserId(), HonorType.BADGE) : java.util.List.of())
-                .headerMedals(showHonor ? getHeaderHonors(profile.getUserId(), HonorType.MEDAL) : java.util.List.of())
+                .headerMedals(showHonor ? userHonorRepository
+                        .findByUser_IdAndHonor_TypeInOrderByPriorityAsc(profile.getUserId(), medalTypes())
+                        .stream().map(this::toHonorResponse).toList() : java.util.List.of())
 
                 .build();
     }
@@ -271,6 +273,10 @@ public class UserProfileService {
                 .stream()
                 .map(this::toHonorResponse)
                 .toList();
+    }
+
+    private java.util.List<HonorType> medalTypes() {
+        return java.util.List.of(HonorType.GOLD, HonorType.SILVER, HonorType.BRONZE);
     }
 
     private HonorResponse toHonorResponse(UserHonor userHonor) {

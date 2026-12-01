@@ -15,6 +15,9 @@ import java.util.List;
 @Repository
 public interface CommentRepository extends JpaRepository<Comment, Integer> {
 
+    @Query("select count(c) from Comment c where c.creator.id = :userId and c.deletedAt is null")
+    long countCurrentByCreatorId(@Param("userId") Integer userId);
+
     @EntityGraph(attributePaths = {"creator", "creator.profile"})
     List<Comment> findByPostOrderByCreatedAtAsc(Post post);
 

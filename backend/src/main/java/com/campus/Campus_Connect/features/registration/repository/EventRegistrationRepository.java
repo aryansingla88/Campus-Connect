@@ -26,10 +26,20 @@ public interface EventRegistrationRepository
             Integer eventId
     );
 
+    List<EventRegistration> findByEventIdAndStatus(
+            Integer eventId,
+            RegistrationStatus status
+    );
+
     long countByEventId(Integer eventId);
 
     List<EventRegistration> findByUserId(
             Integer userId
+    );
+
+    long countByUser_IdAndStatus(
+            Integer userId,
+            RegistrationStatus status
     );
 
     Optional<EventRegistration> findByEventIdAndUserId(

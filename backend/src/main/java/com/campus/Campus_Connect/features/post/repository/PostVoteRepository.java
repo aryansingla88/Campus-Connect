@@ -15,6 +15,9 @@ import java.util.List;
 @Repository
 public interface PostVoteRepository extends JpaRepository<PostVote, PostVoteId>  {
 
+    @Query("select count(v) from PostVote v where v.id.userId = :userId")
+    long countCurrentByUserId(@Param("userId") Integer userId);
+
     Optional<PostVote> findByPostAndIdUserId(
             Post post,
             Integer userId

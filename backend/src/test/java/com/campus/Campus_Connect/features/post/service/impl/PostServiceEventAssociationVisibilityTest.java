@@ -78,7 +78,13 @@ class PostServiceEventAssociationVisibilityTest {
                 categoryRepository,
                 null,
                 new PostMapper(),
-                null
+                null,
+                new com.campus.Campus_Connect.features.honor.service.BadgeEvaluatorService(
+                        null, null, null, null, null, null, null, null, null) {
+                    @Override
+                    public void evaluateCurrentStatistic(Integer userId,
+                            com.campus.Campus_Connect.features.honor.enums.StatisticType statisticType) { }
+                }
         );
         EntityManager entityManager = proxy(
                 EntityManager.class,

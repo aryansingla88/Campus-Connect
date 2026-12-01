@@ -36,7 +36,9 @@ object HonorMapper {
     ): HonorType {
         return when (type.uppercase()) {
             "BADGE" -> HonorType.BADGE
-            "MEDAL" -> HonorType.MEDAL
+            "GOLD" -> HonorType.GOLD
+            "SILVER" -> HonorType.SILVER
+            "BRONZE" -> HonorType.BRONZE
             else -> error("Unknown honor type: $type")
         }
     }

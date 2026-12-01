@@ -80,7 +80,8 @@ class EventServiceImplAvailableForPostTest {
                 null,
                 null,
                 null,
-                postRepository
+                postRepository,
+                null
         );
     }
 

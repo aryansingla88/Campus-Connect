@@ -7,31 +7,36 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Collection;
 
 public interface HonorItemRepository
         extends JpaRepository<HonorItem,Integer> {
 
 
-    Optional<HonorItem> findByEvent_IdAndTypeAndTitle(
-            Integer eventId,
-            HonorType type,
-            String title
-    );
-
-    List<HonorItem> findAllByEventIdAndType(
+    Optional<HonorItem> findByEvent_IdAndType(
             Integer eventId,
             HonorType type
     );
 
-    boolean existsByEventIdAndTypeAndTitle(
+    List<HonorItem> findAllByEventIdAndTypeIn(
             Integer eventId,
-            HonorType type,
-            String title
+            Collection<HonorType> types
+    );
+
+    boolean existsByEventIdAndType(
+            Integer eventId,
+            HonorType type
     );
 
     Optional<HonorItem> findByIdAndEvent_Id(
             Integer honorId,
             Integer eventId
+    );
+
+    Optional<HonorItem> findByIdAndEvent_IdAndTypeIn(
+            Integer honorId,
+            Integer eventId,
+            Collection<HonorType> types
     );
 
     // ---------- Badges ----------

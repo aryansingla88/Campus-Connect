@@ -62,12 +62,14 @@ class EventServiceImplVisibilityCreateTest {
             @Override
             public void notifyEventCreated(Event event) { }
         };
-        BadgeEvaluatorService badges = new BadgeEvaluatorService(null, null) {
+        BadgeEvaluatorService badges = new BadgeEvaluatorService(null, null, null, null, null, null, null, null, null) {
             @Override
             public void evaluateBadges(Integer userId, StatisticType statisticType, int currentValue) { }
+            @Override
+            public void evaluateCurrentStatistic(Integer userId, StatisticType statisticType) { }
         };
         EventServiceImpl service = new EventServiceImpl(
-                events, new EventMapper(), members, null, categories, badges, null, notifications, null);
+                events, new EventMapper(), members, null, categories, badges, null, notifications, null, null);
 
         service.createEvent(CreateEventRequest.builder()
                 .title("Event")
