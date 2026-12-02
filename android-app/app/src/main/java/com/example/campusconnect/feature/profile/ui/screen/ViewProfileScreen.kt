@@ -16,7 +16,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -32,9 +31,6 @@ import com.example.campusconnect.feature.profile.ui.panels.honor.HonorPanel
 import com.example.campusconnect.feature.profile.ui.panels.interests.InterestsPanel
 import com.example.campusconnect.feature.profile.viewmodel.ViewProfileViewModel
 import com.example.clubs.ui.ClubDetailRoute
-
-private val HeaderBadgePalette = listOf(Color(0xFF2196F3), Color(0xFF9C27B0), Color(0xFF00C853))
-private val HeaderMedalPalette = listOf(Color(0xFFFFA000), Color(0xFF9E9E9E))
 
 //-------------------------------
 // View Profile Screen
@@ -112,13 +108,8 @@ fun ViewProfileScreen(
                 username = vm.profile.username,
                 bio = vm.profile.bio,
 
-                badgeColors = vm.profile.headerBadges.mapIndexed { index, _ ->
-                    HeaderBadgePalette[index % HeaderBadgePalette.size]
-                },
-
-                medalColors = vm.profile.headerMedals.mapIndexed { index, _ ->
-                    HeaderMedalPalette[index % HeaderMedalPalette.size]
-                },
+                headerBadges = vm.profile.headerBadges,
+                headerMedals = vm.profile.headerMedals,
 
                 onBack = onBack,
 

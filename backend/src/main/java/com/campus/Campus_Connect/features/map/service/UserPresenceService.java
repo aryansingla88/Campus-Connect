@@ -25,6 +25,8 @@ import com.campus.Campus_Connect.features.visibility.domain.VisibilityContext;
 import com.campus.Campus_Connect.features.visibility.domain.VisibilityScope;
 import com.campus.Campus_Connect.features.settings.security.UserPreferenceVisibilityQuerySpecifications;
 import com.campus.Campus_Connect.features.visibility.service.VisibilityContextResolver;
+import com.campus.Campus_Connect.features.profile.dto.response.ProfileHeaderData;
+import com.campus.Campus_Connect.features.profile.service.ProfileHeaderService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
@@ -51,7 +53,7 @@ public class UserPresenceService {
     private final ClubMemberRepository clubMemberRepository;
     private final CourseRepository courseRepository;
     private final VisibilityContextResolver visibilityContextResolver;
-
+    private final ProfileHeaderService profileHeaderService;
 
     // Movement threshold in meters (e.g., don't update DB if movement is < 2 meters)
     private static final double MOVEMENT_THRESHOLD_METERS = 2.0;
@@ -274,6 +276,19 @@ public class UserPresenceService {
 
         Integer mutualConnectionsCount = 0;
 
+        UserPreference preference = userPreferenceRepository
+                .findById(userId)
+                .orElse(null);
+
+        boolean showHonor = preference != null
+                && Boolean.TRUE.equals(preference.getShowHonor());
+
+        ProfileHeaderData headerData = profileHeaderService.getHeaderData(
+                userId,
+                SecurityUtils.getCurrentUser().getId(),
+                showHonor
+        );
+
         UserPreviewResponse preview = UserPreviewResponse.builder()
                 .userId(targetUser.getId())
                 .fullName(fullName)
@@ -287,6 +302,9 @@ public class UserPresenceService {
                 .avatarUrl(avatarUrl)
                 .bio(bio)
                 .mutualConnectionsCount(mutualConnectionsCount)
+                .relationshipStatus(headerData.getRelationshipStatus())
+                .headerBadges(headerData.getHeaderBadges())
+                .headerMedals(headerData.getHeaderMedals())
                 .build();
 
         return ApiResponse.success(

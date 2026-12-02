@@ -71,15 +71,10 @@ object ProfileMapper {
             // Metadata
             memberSince = response.memberSince.orEmpty(),
 
-            // Visibility
-            showPhone = response.showPhone ?: false,
-            showSocials = response.showSocials ?: true,
-            showHometown = response.showHometown ?: false,
-            showGender = response.showGender ?: false,
-            showAge = response.showAge ?: false,
+            // Owner privacy setting. Viewed-profile fields have already been filtered by the backend.
             showHonor = response.showHonor ?: false,
-            headerBadges = if (response.showHonor == true) response.headerBadges.orEmpty().map(HonorMapper::toHonor) else emptyList(),
-            headerMedals = if (response.showHonor == true) response.headerMedals.orEmpty().map(HonorMapper::toHonor) else emptyList(),
+            headerBadges = response.headerBadges.orEmpty().map(HonorMapper::toHonor),
+            headerMedals = response.headerMedals.orEmpty().map(HonorMapper::toHonor),
 
             // Relationship status (null for /users/me)
             relationshipStatus = when (response.relationshipStatus) {

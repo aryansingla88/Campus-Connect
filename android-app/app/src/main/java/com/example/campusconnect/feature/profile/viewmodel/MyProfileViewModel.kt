@@ -6,6 +6,8 @@ import androidx.compose.runtime.*
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 import com.example.campusconnect.feature.profile.model.*
 import com.example.campusconnect.feature.metadata.hostels.Hostel
@@ -16,6 +18,7 @@ class MyProfileViewModel(
 ) : BaseProfileViewModel(application) {
 
     private val hostelRepository = HostelRepositoryProvider.getRepository(application.applicationContext)
+    private val honorReorderMutex = Mutex()
 
     val hostels = mutableStateListOf<Hostel>()
     var hostelsLoading by mutableStateOf(false)
@@ -50,6 +53,9 @@ class MyProfileViewModel(
     val searchResults = mutableStateListOf<Connection>()
 
     var selectedAvatarUri by mutableStateOf<Uri?>(null)
+        private set
+
+    var isSavingHonorOrder by mutableStateOf(false)
         private set
 
     init {
@@ -517,9 +523,11 @@ class MyProfileViewModel(
         }
     }
 
+
+
     // ----------------------------------------------------
-// Honor collection reordering
-// ----------------------------------------------------
+    // Honor collection reordering
+    // ----------------------------------------------------
 
     fun moveBadgeUp(index: Int) {
         moveBadgeTo(index, index - 1)
@@ -530,18 +538,21 @@ class MyProfileViewModel(
     }
 
     fun moveBadgeTo(fromIndex: Int, toIndex: Int) {
+        if (isSavingHonorOrder) return
         if (fromIndex !in badges.indices) return
         if (toIndex !in badges.indices) return
         if (fromIndex == toIndex) return
 
         val updated = badges.toMutableList()
-        val item = updated.removeAt(fromIndex)
-        updated.add(toIndex, item)
+        val movedHonor = updated.removeAt(fromIndex)
+        updated.add(toIndex, movedHonor)
 
         badges.clear()
-        badges.addAll(updated)
-
-        saveHonorPriorities()
+        badges.addAll(
+            updated.mapIndexed { index, honor ->
+                honor.copy(priority = index + 1)
+            }
+        )
     }
 
     fun moveMedalUp(index: Int) {
@@ -553,34 +564,105 @@ class MyProfileViewModel(
     }
 
     fun moveMedalTo(fromIndex: Int, toIndex: Int) {
+        if (isSavingHonorOrder) return
         if (fromIndex !in medals.indices) return
         if (toIndex !in medals.indices) return
         if (fromIndex == toIndex) return
 
         val updated = medals.toMutableList()
-        val item = updated.removeAt(fromIndex)
-        updated.add(toIndex, item)
+        val movedHonor = updated.removeAt(fromIndex)
+        updated.add(toIndex, movedHonor)
 
         medals.clear()
-        medals.addAll(updated)
-
-        saveHonorPriorities()
+        medals.addAll(
+            updated.mapIndexed { index, honor ->
+                honor.copy(priority = index + 1)
+            }
+        )
     }
 
-    private fun saveHonorPriorities() {
+    // Called only when the user presses Done.
+    fun saveHonorPriorities() {
+        if (isSavingHonorOrder) return
+
         viewModelScope.launch {
-            (badges + medals).forEach { honor ->
-                val collection = if (honor.type == HonorType.BADGE) badges else medals
-                val priority = collection.indexOfFirst { it.honorId == honor.honorId } + 1
-                repository
-                    .updateHonorPriority(
-                        honorId = honor.honorId,
-                        priority = priority
-                    )
-                    .onFailure {
-                        errorMessage = it.message
+            isSavingHonorOrder = true
+
+            try {
+                // Save badges in their final displayed order.
+                val badgeResult = saveHonorOrder(badges.toList())
+
+                if (badgeResult.isFailure) {
+                    errorMessage = badgeResult.exceptionOrNull()?.message
+                        ?: "Couldn't save badge order."
+
+                    refreshHonorsAfterReorderFailure()
+                    return@launch
+                }
+
+                // Save medals in their final displayed order.
+                val medalResult = saveHonorOrder(medals.toList())
+
+                if (medalResult.isFailure) {
+                    errorMessage = medalResult.exceptionOrNull()?.message
+                        ?: "Couldn't save medal order."
+
+                    refreshHonorsAfterReorderFailure()
+                    return@launch
+                }
+
+                // Reload the server's final priorities.
+                repository.getProfileHonors()
+                    .onSuccess { honors ->
+                        honorRank = honors.honorRank
+
+                        badges.clear()
+                        badges.addAll(honors.badges)
+
+                        medals.clear()
+                        medals.addAll(honors.medals)
+
+                        closeManagePanel()
                     }
+                    .onFailure {
+                        errorMessage =
+                            "Order saved, but couldn't refresh honors. Reopen the panel to verify."
+                    }
+
+            } finally {
+                isSavingHonorOrder = false
             }
         }
+    }
+
+    private suspend fun saveHonorOrder(
+        items: List<ProfileHonor>
+    ): Result<Unit> {
+        items.forEachIndexed { index, honor ->
+
+            val result = repository.updateHonorPriority(
+                honorId = honor.honorId,
+                priority = index + 1
+            )
+
+            if (result.isFailure) {
+                return result
+            }
+        }
+
+        return Result.success(Unit)
+    }
+
+    private suspend fun refreshHonorsAfterReorderFailure() {
+        repository.getProfileHonors()
+            .onSuccess { honors ->
+                honorRank = honors.honorRank
+
+                badges.clear()
+                badges.addAll(honors.badges)
+
+                medals.clear()
+                medals.addAll(honors.medals)
+            }
     }
 }

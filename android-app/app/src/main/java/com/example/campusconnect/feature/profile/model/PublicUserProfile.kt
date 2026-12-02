@@ -36,12 +36,7 @@ data class PublicUserProfile(
     val memberSince: String = "",
     val relationshipStatus: ConnectionStatus? = null,
 
-    // Visibility
-    val showPhone: Boolean = false,
-    val showSocials: Boolean = true,
-    val showHometown: Boolean = false,
-    val showGender: Boolean = false,
-    val showAge: Boolean = false,
+    // Owner privacy setting
     val showHonor: Boolean = false,
     val headerBadges: List<ProfileHonor> = emptyList(),
     val headerMedals: List<ProfileHonor> = emptyList(),

@@ -5,6 +5,8 @@ import com.example.campusconnect.feature.profile.data.mapper.withHostelSelection
 import com.example.campusconnect.feature.profile.data.remote.response.HonorResponse
 import com.example.campusconnect.feature.profile.data.remote.response.ProfileResponse
 import com.example.campusconnect.feature.metadata.hostels.Hostel
+import com.example.campusconnect.feature.profile.model.HonorType
+import com.example.campusconnect.feature.profile.ui.components.headerMedalEmoji
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -28,7 +30,7 @@ class ProfilePrivacyMapperTest {
     }
 
     @Test
-    fun mapsBackendFilteredFieldsAndHeaderHonors() = runTest {
+    fun mapsBackendFilteredFieldsAndHeaderHonorsWithoutPrivacyFlags() = runTest {
         val response = ProfileResponse(
             userId = 8,
             username = "viewer",
@@ -48,17 +50,15 @@ class ProfilePrivacyMapperTest {
             linkedin = null,
             instagram = null,
             memberSince = null,
-            showPhone = false,
-            showSocials = false,
-            showHometown = false,
-            showGender = false,
-            showAge = true,
-            showHonor = true,
             headerBadges = listOf(
-                HonorResponse(1, "BADGE", "Builder", null, null, null, null, 1, "2026-01-01T00:00:00Z")
+                HonorResponse(1, "BADGE", "Builder", null, "https://example.com/badge.png", null, null, 1, "2026-01-01T00:00:00Z")
             ),
-            headerMedals = emptyList(),
-            relationshipStatus = null
+            headerMedals = listOf(
+                HonorResponse(2, "GOLD", "Gold", null, null, null, null, 1, "2026-01-01T00:00:00Z"),
+                HonorResponse(3, "SILVER", "Silver", null, null, null, null, 2, "2026-01-01T00:00:00Z"),
+                HonorResponse(4, "BRONZE", "Bronze", null, null, null, null, 3, "2026-01-01T00:00:00Z")
+            ),
+            relationshipStatus = "NOT_CONNECTED"
         )
 
         val model = ProfileMapper.toPublicUserProfile(response)
@@ -69,11 +69,24 @@ class ProfilePrivacyMapperTest {
         assertEquals(21, model.age)
         assertTrue(model.phone.isBlank())
         assertTrue(model.hometown.isBlank())
+        assertEquals(com.example.campusconnect.feature.profile.model.ConnectionStatus.NOT_CONNECTED,
+            model.relationshipStatus)
         assertEquals("Builder", model.headerBadges.single().title)
+        assertEquals("https://example.com/badge.png", model.headerBadges.single().iconUrl)
+        assertEquals(listOf(HonorType.GOLD, HonorType.SILVER, HonorType.BRONZE),
+            model.headerMedals.map { it.type })
+        assertTrue(model.headerMedals.all { it.iconUrl == null })
     }
 
     @Test
-    fun mapperDropsHeaderHonorsWhenBackendSaysHidden() = runTest {
+    fun headerMedalIconsAreSelectedByMedalType() {
+        assertEquals("🥇", headerMedalEmoji(HonorType.GOLD))
+        assertEquals("🥈", headerMedalEmoji(HonorType.SILVER))
+        assertEquals("🥉", headerMedalEmoji(HonorType.BRONZE))
+    }
+
+    @Test
+    fun nullHeaderHonorsMapToEmptyMarkersAndOwnerShowHonorIsPreserved() = runTest {
         val response = ProfileResponse(
             userId = 8,
             username = "viewer",
@@ -92,16 +105,8 @@ class ProfilePrivacyMapperTest {
             linkedin = null,
             instagram = null,
             memberSince = null,
-            showPhone = false,
-            showSocials = false,
-            showHometown = false,
-            showGender = false,
-            showAge = false,
-            showHonor = false,
-            headerBadges = listOf(
-                HonorResponse(1, "BADGE", "Private", null, null, null, null, 1, "2026-01-01T00:00:00Z")
-            ),
-            headerMedals = emptyList(),
+            headerBadges = null,
+            headerMedals = null,
             relationshipStatus = null
         )
 
@@ -109,5 +114,11 @@ class ProfilePrivacyMapperTest {
 
         assertTrue(model.headerBadges.isEmpty())
         assertTrue(model.headerMedals.isEmpty())
+        assertEquals(false, model.showHonor)
+
+        val ownerModel = ProfileMapper.toPublicUserProfile(response.copy(showHonor = false))
+        assertEquals(false, ownerModel.showHonor)
+        val enabledOwnerModel = ProfileMapper.toPublicUserProfile(response.copy(showHonor = true))
+        assertTrue(enabledOwnerModel.showHonor)
     }
 }

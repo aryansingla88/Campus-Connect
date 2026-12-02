@@ -7,6 +7,7 @@ import com.campus.Campus_Connect.features.auth.entity.User;
 import com.campus.Campus_Connect.features.event.dto.response.ParticipantDisplayResponse;
 import com.campus.Campus_Connect.features.event.entity.Event;
 import com.campus.Campus_Connect.features.registration.entity.EventRegistration;
+import com.campus.Campus_Connect.features.registration.entity.enums.RegistrationStatus;
 import com.campus.Campus_Connect.features.event.entity.EventTeam;
 import com.campus.Campus_Connect.features.event.mapper.ParticipantDisplayMapper;
 import com.campus.Campus_Connect.features.registration.repository.EventRegistrationRepository;
@@ -149,7 +150,9 @@ public class HonorServiceImpl implements HonorService {
         permissionService.requireCreator(eventId);
 
         List<EventRegistration> registrations =
-                eventRegistrationRepository.findByEventId(eventId);
+                eventRegistrationRepository.findByEventId(eventId).stream()
+                        .filter(registration -> registration.getStatus() == RegistrationStatus.CONFIRMED)
+                        .toList();
 
         List<HonorItem> honors =
                 honorItemRepository.findAllByEventIdAndTypeIn(
@@ -226,6 +229,12 @@ public class HonorServiceImpl implements HonorService {
                                         "Participant not found."
                                 )
                         );
+
+        if (registration.getStatus() != RegistrationStatus.CONFIRMED) {
+            throw new BadRequestException(
+                    "Only confirmed registrations can receive medals."
+            );
+        }
 
         if (honorItemRepository.existsByEventIdAndType(
                 eventId,
@@ -460,6 +469,10 @@ public class HonorServiceImpl implements HonorService {
                 );
 
         for (EventRegistration member : members) {
+
+            if (member.getStatus() != RegistrationStatus.CONFIRMED) {
+                continue;
+            }
 
             saveUserHonor(
                     member.getUser(),

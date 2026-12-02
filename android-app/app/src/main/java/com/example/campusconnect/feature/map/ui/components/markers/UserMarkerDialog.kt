@@ -26,8 +26,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.campusconnect.core.components.AppAvatar
+import com.example.campusconnect.core.components.AvatarHonorType
 import com.example.campusconnect.feature.map.model.MapUserProfile
 import com.example.campusconnect.feature.profile.model.ConnectionStatus
+import com.example.campusconnect.feature.profile.model.HonorType
+import com.example.campusconnect.feature.profile.model.ProfileHonor
 
 private val OrangePrimary = Color(0xFFFF6F00)
 private val TextDark = Color(0xFF222222)
@@ -49,7 +52,6 @@ fun UserMarkerDialog(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
-        // Light dim layer. Blur is handled in MapScreen.kt
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -57,9 +59,7 @@ fun UserMarkerDialog(
                 .clickable { onDismiss() }
         )
 
-        GrainOverlay(
-            modifier = Modifier.fillMaxSize()
-        )
+        GrainOverlay(modifier = Modifier.fillMaxSize())
 
         Box(
             modifier = Modifier
@@ -79,9 +79,7 @@ fun UserMarkerDialog(
                     .fillMaxWidth()
                     .align(Alignment.Center),
                 shape = RoundedCornerShape(28.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = Color.White
-                ),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
                 elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)
             ) {
                 Column(
@@ -98,7 +96,7 @@ fun UserMarkerDialog(
                             displayName = profile.fullName,
                             imageUrl = profile.avatarUrl,
                             size = 96.dp,
-                            modifier = Modifier.clickable { onProfileClick(profile.id) },
+                            modifier = Modifier.clickable { onProfileClick(profile.id) }
                         )
 
                         Spacer(modifier = Modifier.width(16.dp))
@@ -201,9 +199,11 @@ fun UserMarkerDialog(
 
 @Composable
 private fun AchievementSection(
-    badges: List<String>,
-    medals: List<Int>
+    badges: List<ProfileHonor>,
+    medals: List<ProfileHonor>
 ) {
+    if (badges.isEmpty() && medals.isEmpty()) return
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -211,35 +211,57 @@ private fun AchievementSection(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        AchievementColumn(
-            title = "Badges",
-            modifier = Modifier.width(126.dp)
-        ) {
-            badges.forEach { badge ->
-                BadgeChip(text = badge)
+        if (badges.isNotEmpty()) {
+            AchievementColumn(
+                title = "Badges",
+                modifier = Modifier.width(126.dp)
+            ) {
+                badges.take(3).forEach { badge ->
+                    AppAvatar(
+                        entityId = badge.honorId,
+                        displayName = badge.title,
+                        imageUrl = badge.iconUrl,
+                        size = 30.dp,
+                        honorType = AvatarHonorType.BADGE
+                    )
+                }
             }
         }
 
-        Spacer(modifier = Modifier.width(16.dp))
+        if (badges.isNotEmpty() && medals.isNotEmpty()) {
+            Spacer(modifier = Modifier.width(16.dp))
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .height(44.dp)
+                    .background(DividerColor.copy(alpha = 0.65f))
+            )
+            Spacer(modifier = Modifier.width(16.dp))
+        }
 
-        Box(
-            modifier = Modifier
-                .width(1.dp)
-                .height(44.dp)
-                .background(DividerColor.copy(alpha = 0.65f))
-        )
-
-        Spacer(modifier = Modifier.width(16.dp))
-
-        AchievementColumn(
-            title = "Medals",
-            modifier = Modifier.width(126.dp)
-        ) {
-            medals.forEach { medal ->
-                MedalChip(number = medal)
+        if (medals.isNotEmpty()) {
+            AchievementColumn(
+                title = "Medals",
+                modifier = Modifier.width(126.dp)
+            ) {
+                medals.take(3).forEach { medal ->
+                    AppAvatar(
+                        entityId = medal.honorId,
+                        displayName = medal.title,
+                        size = 34.dp,
+                        honorType = medal.type.toAvatarHonorType()
+                    )
+                }
             }
         }
     }
+}
+
+private fun HonorType.toAvatarHonorType(): AvatarHonorType = when (this) {
+    HonorType.BADGE -> AvatarHonorType.BADGE
+    HonorType.GOLD -> AvatarHonorType.GOLD
+    HonorType.SILVER -> AvatarHonorType.SILVER
+    HonorType.BRONZE -> AvatarHonorType.BRONZE
 }
 
 @Composable
@@ -298,58 +320,16 @@ private fun MutualsPill(
 }
 
 @Composable
-private fun BadgeChip(text: String) {
-    Box(
-        modifier = Modifier
-            .size(30.dp)
-            .clip(RoundedCornerShape(9.dp))
-            .background(Color(0xFFF1EBFF)),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = text,
-            fontSize = 15.sp
-        )
-    }
-}
-
-@Composable
-private fun MedalChip(number: Int) {
-    val medalColor = when (number) {
-        1 -> Color(0xFFF2C23A)
-        2 -> Color(0xFFB8C2C8)
-        else -> Color(0xFFC9873D)
-    }
-
-    Box(
-        modifier = Modifier
-            .size(30.dp)
-            .clip(CircleShape)
-            .background(medalColor),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = number.toString(),
-            color = Color.White,
-            fontWeight = FontWeight.Bold,
-            fontSize = 13.sp
-        )
-    }
-}
-
-@Composable
 private fun GrainOverlay(
     modifier: Modifier = Modifier
 ) {
     Canvas(modifier = modifier) {
         val step = 18f
-
         var y = 0f
         while (y < size.height) {
             var x = 0f
             while (x < size.width) {
                 val seed = ((x.toInt() * 31 + y.toInt() * 17) % 7)
-
                 if (seed == 0) {
                     drawCircle(
                         color = Color.White.copy(alpha = 0.045f),
@@ -357,7 +337,6 @@ private fun GrainOverlay(
                         center = Offset(x, y)
                     )
                 }
-
                 x += step
             }
             y += step

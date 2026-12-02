@@ -1,8 +1,8 @@
 package com.campus.Campus_Connect.features.profile.dto.response;
 
 import com.campus.Campus_Connect.features.connection.dto.ConnectionRelationshipStatus;
-import com.campus.Campus_Connect.features.metadata.courses.dto.CourseResponse;
 import com.campus.Campus_Connect.features.honor.dto.response.HonorResponse;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.*;
 
 import java.util.List;
@@ -42,14 +42,11 @@ public class UserProfileResponse {
     private String instagram;
 
     private String memberSince;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     private ConnectionRelationshipStatus relationshipStatus;
 
     // Preferences
-    private Boolean showPhone;
-    private Boolean showSocials;
-    private Boolean showHometown;
-    private Boolean showGender;
-    private Boolean showAge;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     private Boolean showHonor;
 
     private List<HonorResponse> headerBadges;

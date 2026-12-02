@@ -7,20 +7,16 @@ import com.campus.Campus_Connect.common.security.SecurityUtils;
 import com.campus.Campus_Connect.common.academic.AcademicStatusCalculator;
 import com.campus.Campus_Connect.features.auth.entity.User;
 import com.campus.Campus_Connect.features.club.entity.enums.ClubMemberStatus;
-import com.campus.Campus_Connect.features.connection.ConnectionService;
-import com.campus.Campus_Connect.features.connection.dto.ConnectionRelationshipStatus;
 import com.campus.Campus_Connect.features.connection.entity.ConnectionStatus;
 import com.campus.Campus_Connect.features.connection.repository.ConnectionRepository;
 import com.campus.Campus_Connect.features.honor.repository.UserHonorRepository;
-import com.campus.Campus_Connect.features.honor.dto.response.HonorResponse;
-import com.campus.Campus_Connect.features.honor.entity.UserHonor;
-import com.campus.Campus_Connect.features.honor.enums.HonorType;
 import com.campus.Campus_Connect.features.metadata.courses.CourseRepository;
 import com.campus.Campus_Connect.features.metadata.hostels.HostelRepository;
 import com.campus.Campus_Connect.features.metadata.hostels.entity.Hostel;
 import com.campus.Campus_Connect.features.profile.dto.request.UpdateUserProfileRequest;
 import com.campus.Campus_Connect.features.profile.dto.response.UserProfileResponse;
 import com.campus.Campus_Connect.features.profile.dto.response.ProfileStatsResponse;
+import com.campus.Campus_Connect.features.profile.dto.response.ProfileHeaderData;
 import com.campus.Campus_Connect.features.profile.entity.UserProfile;
 import com.campus.Campus_Connect.features.profile.repository.UserProfileRepository;
 import com.campus.Campus_Connect.features.settings.entity.UserPreference;
@@ -56,7 +52,8 @@ public class UserProfileService {
     private final ConnectionRepository connectionRepository;
 
     private final MediaStorageService mediaStorageService;
-    private final ConnectionService connectionService;
+
+    private final ProfileHeaderService profileHeaderService;
 
     public ApiResponse<UserProfileResponse> getMyProfile() {
 
@@ -69,7 +66,7 @@ public class UserProfileService {
 
         UserPreference preference = getUserPreference(currentUser.getId());
 
-        UserProfileResponse response = buildUserProfileResponse(profile, preference, null, true);
+        UserProfileResponse response = buildUserProfileResponse(profile, preference, true);
 
         return ApiResponse.success(
                 response,
@@ -85,21 +82,11 @@ public class UserProfileService {
 
         UserPreference preference = getUserPreference(profile.getUserId());
 
-        User currentUser = SecurityUtils.getCurrentUser();
-        boolean isOwner = currentUser.getId().equals(profile.getUserId());
-
-        ConnectionRelationshipStatus relationshipStatus =
-                connectionService.getRelationshipStatus(
-                        currentUser.getId(),
-                        userId
-                );
-
         return ApiResponse.success(
                 buildUserProfileResponse(
                         profile,
                         preference,
-                        relationshipStatus,
-                        isOwner
+                        false
                 ),
                 "Profile fetched successfully."
         );
@@ -135,7 +122,7 @@ public class UserProfileService {
                 getUserPreference(currentUser.getId());
 
         UserProfileResponse response =
-                buildUserProfileResponse(profile, preference, null, true);
+                buildUserProfileResponse(profile, preference, true);
 
         return ApiResponse.success(
                 response,
@@ -205,7 +192,6 @@ public class UserProfileService {
     private UserProfileResponse buildUserProfileResponse(
             UserProfile profile,
             UserPreference preference,
-            ConnectionRelationshipStatus relationshipStatus,
             boolean isOwner
     ) {
 
@@ -215,7 +201,13 @@ public class UserProfileService {
         boolean showHometown = isOwner || Boolean.TRUE.equals(preference.getShowHometown());
         boolean showGender = isOwner || Boolean.TRUE.equals(preference.getShowGender());
         boolean showAge = isOwner || Boolean.TRUE.equals(preference.getShowAge());
-        boolean showHonor = isOwner || Boolean.TRUE.equals(preference.getShowHonor());
+        boolean showHonor = Boolean.TRUE.equals(preference.getShowHonor());
+
+        ProfileHeaderData headerData = profileHeaderService.getHeaderData(
+                profile.getUserId(),
+                isOwner ? null : SecurityUtils.getCurrentUser().getId(),
+                showHonor
+        );
 
         return UserProfileResponse.builder()
                 // User
@@ -247,19 +239,12 @@ public class UserProfileService {
                 .linkedin(showSocials ? profile.getLinkedin() : null)
                 .instagram(showSocials ? profile.getInstagram() : null)
                 .memberSince(formatMemberSince(profile.getCreatedAt()))
-                .relationshipStatus(relationshipStatus)
+                .relationshipStatus(headerData.getRelationshipStatus())
 
                 // Preferences
-                .showPhone(showPhone)
-                .showSocials(showSocials)
-                .showHometown(showHometown)
-                .showGender(showGender)
-                .showAge(showAge)
-                .showHonor(showHonor)
-                .headerBadges(showHonor ? getHeaderHonors(profile.getUserId(), HonorType.BADGE) : java.util.List.of())
-                .headerMedals(showHonor ? userHonorRepository
-                        .findByUser_IdAndHonor_TypeInOrderByPriorityAsc(profile.getUserId(), medalTypes())
-                        .stream().map(this::toHonorResponse).toList() : java.util.List.of())
+                .showHonor(isOwner ? preference.getShowHonor() : null)
+                .headerBadges(headerData.getHeaderBadges())
+                .headerMedals(headerData.getHeaderMedals())
 
                 .build();
     }
@@ -268,30 +253,6 @@ public class UserProfileService {
         return dob == null ? null : Period.between(dob, LocalDate.now()).getYears();
     }
 
-    private java.util.List<HonorResponse> getHeaderHonors(Integer userId, HonorType type) {
-        return userHonorRepository.findByUser_IdAndHonor_TypeOrderByPriorityAsc(userId, type)
-                .stream()
-                .map(this::toHonorResponse)
-                .toList();
-    }
-
-    private java.util.List<HonorType> medalTypes() {
-        return java.util.List.of(HonorType.GOLD, HonorType.SILVER, HonorType.BRONZE);
-    }
-
-    private HonorResponse toHonorResponse(UserHonor userHonor) {
-        var honor = userHonor.getHonor();
-        return HonorResponse.builder()
-                .honorId(honor.getId())
-                .type(honor.getType())
-                .title(honor.getTitle())
-                .subtitle(honor.getSubtitle())
-                .iconUrl(honor.getIconUrl())
-                .eventId(honor.getEvent() == null ? null : honor.getEvent().getId())
-                .priority(userHonor.getPriority())
-                .awardedAt(userHonor.getAwardedAt())
-                .build();
-    }
 //---------------
 private void applyUpdates(
             UserProfile profile,

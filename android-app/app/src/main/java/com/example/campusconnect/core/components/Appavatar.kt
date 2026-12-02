@@ -1,6 +1,6 @@
+
 package com.example.campusconnect.core.components
 
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -26,7 +28,6 @@ import coil.compose.SubcomposeAsyncImage
 import coil.compose.SubcomposeAsyncImageContent
 import com.example.campusconnect.core.network.ApiConfig
 import com.example.campusconnect.core.utils.toInitials
-
 
 object ApiUrlResolver {
 
@@ -43,86 +44,216 @@ object ApiUrlResolver {
     }
 }
 
-enum class AvatarShape { CIRCLE, ROUNDED }
+enum class AvatarShape {
+    CIRCLE,
+    ROUNDED
+}
 
-/**
- *
- * Usage:
- *   // User avatar
- *   AppAvatar(
- *       entityId    = connection.userId,
- *       displayName = connection.fullName,
- *       imageUrl    = connection.avatarUrl,
- *       size        = 44.dp
- *   )
- *
- *   // Club logo
- *   AppAvatar(
- *       entityId    = club.clubId,
- *       displayName = club.name,
- *       imageUrl    = club.logoUrl,
- *       size        = 40.dp,
- *       shape       = AvatarShape.ROUNDED
- *   )
- */
+enum class AvatarHonorType {
+    BADGE,
+    GOLD,
+    SILVER,
+    BRONZE
+}
+
 @Composable
 fun AppAvatar(
-    entityId    : Int?,
-    displayName : String,
-    imageUrl    : String?   = null,
-    size        : Dp        = 40.dp,
-    shape       : AvatarShape = AvatarShape.CIRCLE,
-    showBorder  : Boolean   = false,
-    borderWidth : Dp        = 2.dp,
-    fontSize    : TextUnit  = (size.value * 0.35f).sp,
-    imageModel  : Any?      = null,
-    modifier    : Modifier  = Modifier,
-    onClick     : (() -> Unit)? = null,
+    entityId: Int?,
+    displayName: String,
+    imageUrl: String? = null,
+    size: Dp = 40.dp,
+    shape: AvatarShape = AvatarShape.CIRCLE,
+    showBorder: Boolean = false,
+    borderWidth: Dp = 2.dp,
+    fontSize: TextUnit = (size.value * 0.35f).sp,
+    imageModel: Any? = null,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    honorType: AvatarHonorType? = null,
 ) {
-    val colors   = avatarColorsFor(entityId ?: displayName.hashCode())
+    val colors = avatarColorsFor(entityId ?: displayName.hashCode())
     val initials = displayName.toInitials().ifBlank { "?" }
+
     val clipShape: Shape = when (shape) {
-        AvatarShape.CIRCLE  -> CircleShape
+        AvatarShape.CIRCLE -> CircleShape
         AvatarShape.ROUNDED -> RoundedCornerShape((size.value * 0.25f).dp)
     }
 
     val avatarModifier = modifier
         .size(size)
         .clip(clipShape)
-        .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
         .then(
-            if (showBorder)
+            if (onClick != null) {
+                Modifier.clickable(onClick = onClick)
+            } else {
+                Modifier
+            }
+        )
+        .then(
+            if (showBorder) {
                 Modifier.border(borderWidth, colors.foreground, clipShape)
-            else Modifier
+            } else {
+                Modifier
+            }
         )
 
-    val resolvedImageUrl = remember(imageUrl) { ApiUrlResolver.resolve(imageUrl) }
+    val resolvedImageUrl = remember(imageUrl) {
+        ApiUrlResolver.resolve(imageUrl)
+    }
+
+    // CENTRALIZED HONOR RENDERING
+    if (honorType != null) {
+
+        when (honorType) {
+
+            // BADGE
+            AvatarHonorType.BADGE -> {
+
+                if (resolvedImageUrl.isNullOrBlank()) {
+
+                    Box(
+                        modifier = avatarModifier
+                            .background(Color(0xFFFFB74D)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = BadgeVector,
+                            contentDescription = displayName,
+                            tint = Color.Unspecified,
+                            modifier = Modifier.fillMaxSize(0.72f)
+                        )
+                    }
+
+                } else {
+
+                    SubcomposeAsyncImage(
+                        model = resolvedImageUrl,
+                        contentDescription = displayName,
+                        contentScale = ContentScale.Crop,
+                        modifier = avatarModifier,
+                        loading = {
+                            BadgeFallback()
+                        },
+                        error = {
+                            BadgeFallback()
+                        },
+                        success = {
+                            SubcomposeAsyncImageContent()
+                        }
+                    )
+                }
+            }
+
+            // MEDALS
+            AvatarHonorType.GOLD,
+            AvatarHonorType.SILVER,
+            AvatarHonorType.BRONZE -> {
+
+                val emoji = when (honorType) {
+                    AvatarHonorType.GOLD -> "🥇"
+                    AvatarHonorType.SILVER -> "🥈"
+                    AvatarHonorType.BRONZE -> "🥉"
+                    else -> ""
+                }
+
+                Box(
+                    modifier = avatarModifier,
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = emoji,
+                        fontSize = (size.value * 0.9f).sp,
+                        lineHeight = (size.value * 1.1f).sp
+                    )
+                }
+            }
+        }
+
+        return
+    }
+
+    // NORMAL AVATAR RENDERING
     val requestModel = imageModel ?: resolvedImageUrl
 
     if (requestModel != null) {
+
         SubcomposeAsyncImage(
-            model              = requestModel,
+            model = requestModel,
             contentDescription = displayName,
-            contentScale       = ContentScale.Crop,
-            modifier           = avatarModifier,
-            loading            = { AvatarFallback(initials, colors, fontSize) },
-            error              = { AvatarFallback(initials, colors, fontSize) },
-            success            = { SubcomposeAsyncImageContent() },
+            contentScale = ContentScale.Crop,
+            modifier = avatarModifier,
+            loading = {
+                AvatarFallback(
+                    initials = initials,
+                    colors = colors,
+                    fontSize = fontSize
+                )
+            },
+            error = {
+                AvatarFallback(
+                    initials = initials,
+                    colors = colors,
+                    fontSize = fontSize
+                )
+            },
+            success = {
+                SubcomposeAsyncImageContent()
+            }
         )
+
     } else {
+
         Box(
-            modifier = avatarModifier.background(colors.background),
-            contentAlignment = Alignment.Center,
-        ) { Text(initials, fontSize = fontSize, fontWeight = FontWeight.Bold, color = colors.foreground) }
+            modifier = avatarModifier
+                .background(colors.background),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = initials,
+                fontSize = fontSize,
+                fontWeight = FontWeight.Bold,
+                color = colors.foreground
+            )
+        }
     }
 }
 
 @Composable
-private fun AvatarFallback(initials: String, colors: AvatarColors, fontSize: TextUnit) {
+private fun AvatarFallback(
+    initials: String,
+    colors: AvatarColors,
+    fontSize: TextUnit
+) {
     Box(
-        modifier = Modifier.fillMaxSize().background(colors.background),
-        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.background),
+        contentAlignment = Alignment.Center
     ) {
-        Text(initials, fontSize = fontSize, fontWeight = FontWeight.Bold, color = colors.foreground)
+        Text(
+            text = initials,
+            fontSize = fontSize,
+            fontWeight = FontWeight.Bold,
+            color = colors.foreground
+        )
+    }
+}
+
+// BADGE IMAGE FALLBACK
+@Composable
+private fun BadgeFallback() {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clip(CircleShape)
+            .background(Color(0xFFFFB74D)),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = BadgeVector,
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(0.72f),
+            tint = Color.Unspecified
+        )
     }
 }

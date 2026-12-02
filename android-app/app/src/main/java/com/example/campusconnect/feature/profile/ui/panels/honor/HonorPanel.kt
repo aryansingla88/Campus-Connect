@@ -1,23 +1,23 @@
+
 package com.example.campusconnect.feature.profile.ui.panels.honor
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.EmojiEvents
-import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.campusconnect.core.components.AppAvatar
+import com.example.campusconnect.core.components.AvatarHonorType
+import com.example.campusconnect.feature.profile.model.HonorType
 import com.example.campusconnect.feature.profile.model.ProfileHonor
 import com.example.campusconnect.feature.profile.model.ProfileMode
 import com.example.campusconnect.feature.profile.ui.components.*
@@ -30,8 +30,16 @@ fun HonorPanel(
     mode: ProfileMode,
     onHonorBoardClick: () -> Unit = {}
 ) {
-    var showAllBadges by remember { mutableStateOf(false) }
-    var showAllMedals by remember { mutableStateOf(false) }
+    var showAllBadges by remember {
+        mutableStateOf(false)
+    }
+
+    var showAllMedals by remember {
+        mutableStateOf(false)
+    }
+
+    val sortedBadges = badges.sortedBy { it.priority }
+    val sortedMedals = medals.sortedBy { it.priority }
 
     Column(
         modifier = Modifier
@@ -40,76 +48,104 @@ fun HonorPanel(
             .padding(horizontal = 12.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+
+        // HONOR RANK
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column {
-                Text("HONOR RANK", fontSize = 10.sp, color = TextMuted, letterSpacing = 0.5.sp)
-                Text("#$honorRank", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Orange)
+                Text(
+                    "HONOR RANK",
+                    fontSize = 10.sp,
+                    color = TextMuted,
+                    letterSpacing = 0.5.sp
+                )
+
+                Text(
+                    "#$honorRank",
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Orange
+                )
             }
+
             TextButton(onClick = onHonorBoardClick) {
-                Icon(Icons.Outlined.EmojiEvents, contentDescription = null, modifier = Modifier.size(16.dp))
+                Icon(
+                    Icons.Outlined.EmojiEvents,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+
                 Spacer(Modifier.width(4.dp))
+
                 Text("Honor Board")
             }
         }
 
-        HorizontalDivider(color = DividerColor, thickness = 1.dp)
+        HorizontalDivider(
+            color = DividerColor,
+            thickness = 1.dp
+        )
 
+        // BADGES
         HonorSection(
-            title    = "BADGES",
-            items    = badges,
-            showAll  = showAllBadges,
-            onToggle = { showAllBadges = !showAllBadges }
+            title = "BADGES",
+            items = sortedBadges,
+            showAll = showAllBadges,
+            onToggle = {
+                showAllBadges = !showAllBadges
+            }
         ) { badge ->
+
             ProfileListCard(
-                title    = badge.title,
+                title = badge.title,
                 subtitle = badge.subtitle ?: "",
                 leadingContent = {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(OrangeDark.copy(alpha = 0.15f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(18.dp)
-                                .clip(CircleShape)
-                                .background(Orange)
-                        )
-                    }
+                    AppAvatar(
+                        entityId = badge.honorId,
+                        displayName = badge.title,
+                        imageUrl = badge.iconUrl,
+                        size = 34.dp,
+                        honorType = AvatarHonorType.BADGE
+                    )
                 }
             )
         }
 
+        // MEDALS
         HonorSection(
-            title    = "MEDALS",
-            items    = medals,
-            showAll  = showAllMedals,
-            onToggle = { showAllMedals = !showAllMedals }
+            title = "MEDALS",
+            items = sortedMedals,
+            showAll = showAllMedals,
+            onToggle = {
+                showAllMedals = !showAllMedals
+            }
         ) { medal ->
+
+            val displaySubtitle = when {
+                medal.subtitle.isNullOrBlank() -> ""
+                medal.subtitle.equals("SOLO", ignoreCase = true) ->
+                    medal.subtitle
+                else -> "TEAM · ${medal.subtitle}"
+            }
+
             ProfileListCard(
-                title    = medal.title,
-                subtitle = medal.subtitle ?: "",
+                title = medal.title,
+                subtitle = displaySubtitle,
                 leadingContent = {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(OrangeDark.copy(alpha = 0.15f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Outlined.WorkspacePremium,
-                            contentDescription = null,
-                            tint = OrangeDark,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
+                    AppAvatar(
+                        entityId = medal.honorId,
+                        displayName = medal.title,
+                        size = 34.dp,
+                        honorType = when (medal.type) {
+                            HonorType.GOLD -> AvatarHonorType.GOLD
+                            HonorType.SILVER -> AvatarHonorType.SILVER
+                            HonorType.BRONZE -> AvatarHonorType.BRONZE
+                            HonorType.BADGE -> AvatarHonorType.BADGE
+                        }
+                    )
                 }
             )
         }
@@ -124,21 +160,42 @@ private fun HonorSection(
     onToggle: () -> Unit,
     itemContent: @Composable (ProfileHonor) -> Unit
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text(title, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Orange, letterSpacing = 0.6.sp)
-        IconButton(onClick = onToggle, modifier = Modifier.size(28.dp)) {
-            Icon(
-                if (showAll) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                contentDescription = null,
-                tint = TextMuted
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                title,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = Orange,
+                letterSpacing = 0.6.sp
             )
+
+            IconButton(
+                onClick = onToggle,
+                modifier = Modifier.size(28.dp)
+            ) {
+                Icon(
+                    if (showAll) {
+                        Icons.Default.KeyboardArrowUp
+                    } else {
+                        Icons.Default.KeyboardArrowDown
+                    },
+                    contentDescription = null,
+                    tint = TextMuted
+                )
+            }
         }
-    }
-    items.take(if (showAll) items.size else 3).forEach { item ->
-        itemContent(item)
+
+        items
+            .take(if (showAll) items.size else 3)
+            .forEach { item ->
+                itemContent(item)
+            }
     }
 }
