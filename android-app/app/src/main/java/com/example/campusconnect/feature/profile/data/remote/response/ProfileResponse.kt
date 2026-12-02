@@ -40,18 +40,13 @@ data class ProfileResponse(
     val memberSince: String?,
 
 
-    // Preferences ----------------------------------------------------
+    // Owner-only privacy setting retained by GET /users/me.
+    val showHonor: Boolean? = null,
 
-    val showPhone: Boolean?,
-    val showSocials: Boolean?,
-    val showHometown: Boolean?,
-    val showGender: Boolean?,
-    val showAge: Boolean?,
-    val showHonor: Boolean?,
+    // Null when the profile owner hides header honor markers.
+    val headerBadges: List<HonorResponse>? = null,
+    val headerMedals: List<HonorResponse>? = null,
 
-    val headerBadges: List<HonorResponse>?,
-    val headerMedals: List<HonorResponse>?,
-
-    val relationshipStatus: String?
+    val relationshipStatus: String? = null
 
 )

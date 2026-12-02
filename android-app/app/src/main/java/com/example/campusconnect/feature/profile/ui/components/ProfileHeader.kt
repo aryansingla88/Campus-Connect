@@ -1,3 +1,4 @@
+
 package com.example.campusconnect.feature.profile.ui.components
 
 import android.net.Uri
@@ -27,6 +28,9 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.campusconnect.R
 import com.example.campusconnect.core.components.AppAvatar
+import com.example.campusconnect.core.components.AvatarHonorType
+import com.example.campusconnect.feature.profile.model.HonorType
+import com.example.campusconnect.feature.profile.model.ProfileHonor
 
 @Composable
 fun ProfileHeader(
@@ -36,8 +40,8 @@ fun ProfileHeader(
     displayName: String,
     username: String,
     bio: String,
-    badgeColors: List<Color> = emptyList(),
-    medalColors: List<Color> = emptyList(),
+    headerBadges: List<ProfileHonor> = emptyList(),
+    headerMedals: List<ProfileHonor> = emptyList(),
     isEditMode: Boolean = false,
     onEditAvatar: (() -> Unit)? = null,
     onBioChange: ((String) -> Unit)? = null,
@@ -68,11 +72,7 @@ fun ProfileHeader(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
 
-        /*
-         * =========================
-         * BANNER
-         * =========================
-         */
+        // BANNER
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -98,8 +98,7 @@ fun ProfileHeader(
                         )
                 ) {
                     Icon(
-                        imageVector =
-                            Icons.AutoMirrored.Outlined.ArrowBack,
+                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                         contentDescription = "Back",
                         tint = TextPrimary,
                         modifier = Modifier.size(30.dp)
@@ -119,8 +118,7 @@ fun ProfileHeader(
                         )
                 ) {
                     Icon(
-                        imageVector =
-                            Icons.Outlined.Settings,
+                        imageVector = Icons.Outlined.Settings,
                         contentDescription = "Settings",
                         tint = TextPrimary,
                         modifier = Modifier.size(30.dp)
@@ -128,10 +126,7 @@ fun ProfileHeader(
                 }
             }
 
-            /*
- * Action buttons flanking the avatar.
- * Same vertical anchor as the avatar (bottom of banner, offset 25dp).
- */
+            // Action buttons
             if (startAction != null || headerAction != null) {
                 Row(
                     modifier = Modifier
@@ -144,26 +139,22 @@ fun ProfileHeader(
                     Box(
                         modifier = Modifier.weight(1f),
                         contentAlignment = Alignment.CenterEnd
-                    ) { startAction?.invoke() }
+                    ) {
+                        startAction?.invoke()
+                    }
 
-                    // avatar (90dp) + 16dp gap on each side
                     Spacer(Modifier.width(122.dp))
 
                     Box(
                         modifier = Modifier.weight(1f),
                         contentAlignment = Alignment.CenterStart
-                    ) { headerAction?.invoke() }
+                    ) {
+                        headerAction?.invoke()
+                    }
                 }
             }
 
-            /*
-             * =========================
-             * AVATAR
-             * =========================
-             *
-             * Important:
-             * Avatar is anchored to the BOTTOM of the banner.
-             */
+            // MAIN AVATAR
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -192,13 +183,13 @@ fun ProfileHeader(
                             displayName = displayName,
                             imageUrl = if (avatarUri == null) avatarUrl else null,
                             imageModel = avatarUri,
-                            size = 90.dp,
+                            size = 90.dp
                         )
 
                         avatarOverlay?.invoke(this)
                     }
 
-                    // Camera stays outside the clipped avatar
+                    // Camera button
                     if (isEditMode && onEditAvatar != null) {
                         IconButton(
                             onClick = onEditAvatar,
@@ -230,21 +221,10 @@ fun ProfileHeader(
             }
         }
 
-        /*
-         * Reserve space for the avatar overlap.
-         *
-         * Banner = 115
-         * Avatar overlap = 45
-         */
-        Spacer(
-            modifier = Modifier.height(25.dp)
-        )
+        // Reserve space for avatar overlap
+        Spacer(Modifier.height(25.dp))
 
-        /*
-         * =========================
-         * NAME
-         * =========================
-         */
+        // NAME
         Text(
             text = displayName,
             fontSize = 22.sp,
@@ -252,9 +232,7 @@ fun ProfileHeader(
             color = TextPrimary
         )
 
-        /*
-         * USERNAME
-         */
+        // USERNAME
         Text(
             text = username,
             fontSize = 14.sp,
@@ -262,15 +240,9 @@ fun ProfileHeader(
             color = Orange
         )
 
-        Spacer(
-            modifier = Modifier.height(7.dp)
-        )
+        Spacer(Modifier.height(7.dp))
 
-        /*
-         * =========================
-         * BIO
-         * =========================
-         */
+        // BIO
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -307,10 +279,8 @@ fun ProfileHeader(
                             }
                         ) {
                             Icon(
-                                imageVector =
-                                    Icons.Outlined.Check,
-                                contentDescription =
-                                    "Confirm bio",
+                                imageVector = Icons.Outlined.Check,
+                                contentDescription = "Confirm bio",
                                 tint = Orange
                             )
                         }
@@ -318,13 +288,11 @@ fun ProfileHeader(
                     singleLine = false,
                     maxLines = 4,
                     shape = RoundedCornerShape(8.dp),
-                    colors =
-                        OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Orange,
-                            unfocusedBorderColor =
-                                DividerColor,
-                            cursorColor = Orange
-                        ),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Orange,
+                        unfocusedBorderColor = DividerColor,
+                        cursorColor = Orange
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -347,7 +315,9 @@ fun ProfileHeader(
 
                     if (isEditMode) {
                         IconButton(
-                            onClick = { bioEditing = true },
+                            onClick = {
+                                bioEditing = true
+                            },
                             modifier = Modifier
                                 .align(Alignment.CenterEnd)
                                 .size(28.dp)
@@ -364,19 +334,13 @@ fun ProfileHeader(
             }
         }
 
-        /*
-         * =========================
-         * BADGES / MEDALS
-         * =========================
-         */
+        // BADGES / MEDALS
         if (
-            badgeColors.isNotEmpty() ||
-            medalColors.isNotEmpty()
+            headerBadges.isNotEmpty() ||
+            headerMedals.isNotEmpty()
         ) {
 
-            Spacer(
-                modifier = Modifier.height(8.dp)
-            )
+            Spacer(Modifier.height(8.dp))
 
             HorizontalDivider(
                 modifier = Modifier
@@ -386,18 +350,15 @@ fun ProfileHeader(
                 color = DividerColor
             )
 
-            Spacer(
-                modifier = Modifier.height(12.dp)
-            )
+            Spacer(Modifier.height(12.dp))
 
             Row(
-                verticalAlignment =
-                    Alignment.CenterVertically,
-                horizontalArrangement =
-                    Arrangement.Center
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
             ) {
 
-                if (badgeColors.isNotEmpty()) {
+                // BADGES
+                if (headerBadges.isNotEmpty()) {
 
                     Text(
                         text = "BADGES",
@@ -406,38 +367,30 @@ fun ProfileHeader(
                         letterSpacing = 0.7.sp
                     )
 
-                    Spacer(
-                        modifier = Modifier.width(7.dp)
-                    )
+                    Spacer(Modifier.width(7.dp))
 
-                    badgeColors.forEachIndexed { index, color ->
+                    headerBadges.forEachIndexed { index, badge ->
 
-                        Box(
-                            modifier = Modifier
-                                .size(18.dp)
-                                .clip(CircleShape)
-                                .background(color)
+                        AppAvatar(
+                            entityId = badge.honorId,
+                            displayName = badge.title,
+                            imageUrl = badge.iconUrl,
+                            size = 18.dp,
+                            honorType = AvatarHonorType.BADGE
                         )
 
-                        if (
-                            index < badgeColors.lastIndex
-                        ) {
-                            Spacer(
-                                modifier =
-                                    Modifier.width(4.dp)
-                            )
+                        if (index < headerBadges.lastIndex) {
+                            Spacer(Modifier.width(4.dp))
                         }
                     }
                 }
 
+                // SEPARATOR
                 if (
-                    badgeColors.isNotEmpty() &&
-                    medalColors.isNotEmpty()
+                    headerBadges.isNotEmpty() &&
+                    headerMedals.isNotEmpty()
                 ) {
-
-                    Spacer(
-                        modifier = Modifier.width(12.dp)
-                    )
+                    Spacer(Modifier.width(12.dp))
 
                     Box(
                         modifier = Modifier
@@ -446,12 +399,11 @@ fun ProfileHeader(
                             .background(DividerColor)
                     )
 
-                    Spacer(
-                        modifier = Modifier.width(12.dp)
-                    )
+                    Spacer(Modifier.width(12.dp))
                 }
 
-                if (medalColors.isNotEmpty()) {
+                // MEDALS
+                if (headerMedals.isNotEmpty()) {
 
                     Text(
                         text = "MEDALS",
@@ -460,38 +412,33 @@ fun ProfileHeader(
                         letterSpacing = 0.7.sp
                     )
 
-                    Spacer(
-                        modifier = Modifier.width(7.dp)
-                    )
+                    Spacer(Modifier.width(7.dp))
 
-                    medalColors.forEachIndexed { index, color ->
+                    headerMedals.forEachIndexed { index, medal ->
 
-                        Box(
-                            modifier = Modifier
-                                .size(18.dp)
-                                .clip(CircleShape)
-                                .background(color)
+                        AppAvatar(
+                            entityId = medal.honorId,
+                            displayName = medal.title,
+                            size = 22.dp,
+                            honorType = when (medal.type) {
+                                HonorType.GOLD -> AvatarHonorType.GOLD
+                                HonorType.SILVER -> AvatarHonorType.SILVER
+                                HonorType.BRONZE -> AvatarHonorType.BRONZE
+                                HonorType.BADGE -> AvatarHonorType.BADGE
+                            }
                         )
 
-                        if (
-                            index < medalColors.lastIndex
-                        ) {
-                            Spacer(
-                                modifier =
-                                    Modifier.width(4.dp)
-                            )
+                        if (index < headerMedals.lastIndex) {
+                            Spacer(Modifier.width(4.dp))
                         }
                     }
                 }
             }
 
-            Spacer(
-                modifier = Modifier.height(6.dp)
-            )
+            Spacer(Modifier.height(6.dp))
+
         } else {
-            Spacer(
-                modifier = Modifier.height(6.dp)
-            )
+            Spacer(Modifier.height(6.dp))
         }
     }
 }

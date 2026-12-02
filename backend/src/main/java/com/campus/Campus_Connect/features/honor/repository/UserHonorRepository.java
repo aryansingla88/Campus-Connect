@@ -76,7 +76,17 @@ public interface UserHonorRepository
             HonorType type
     );
 
+    List<UserHonor> findTop3ByUser_IdAndHonor_TypeOrderByPriorityAsc(
+            Integer userId,
+            HonorType type
+    );
+
     List<UserHonor> findByUser_IdAndHonor_TypeInOrderByPriorityAsc(
+            Integer userId,
+            Collection<HonorType> types
+    );
+
+    List<UserHonor> findTop3ByUser_IdAndHonor_TypeInOrderByPriorityAsc(
             Integer userId,
             Collection<HonorType> types
     );

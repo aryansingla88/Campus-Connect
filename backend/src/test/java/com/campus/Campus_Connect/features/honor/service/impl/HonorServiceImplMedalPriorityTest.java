@@ -18,7 +18,13 @@ import com.campus.Campus_Connect.features.honor.repository.HonorPointsRepository
 import com.campus.Campus_Connect.features.honor.repository.UserHonorRepository;
 import com.campus.Campus_Connect.features.honor.service.BadgeEvaluatorService;
 import com.campus.Campus_Connect.features.registration.entity.EventRegistration;
+import com.campus.Campus_Connect.features.registration.entity.enums.RegistrationStatus;
 import com.campus.Campus_Connect.features.registration.repository.EventRegistrationRepository;
+import com.campus.Campus_Connect.features.event.entity.EventTeam;
+import com.campus.Campus_Connect.features.event.dto.response.ParticipantDisplayResponse;
+import com.campus.Campus_Connect.features.honor.dto.response.MedalCandidateResponse;
+import com.campus.Campus_Connect.common.exception.BadRequestException;
+import com.campus.Campus_Connect.features.profile.entity.UserProfile;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,11 +38,14 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -58,6 +67,7 @@ class HonorServiceImplMedalPriorityTest {
 
     private Event event;
     private User user;
+    private EventRegistration registration;
 
     @BeforeEach
     void setUp() {
@@ -67,26 +77,33 @@ class HonorServiceImplMedalPriorityTest {
                 .endTime(Instant.now().minusSeconds(60))
                 .build();
         user = User.builder().id(11).username("participant").build();
-        EventRegistration registration = EventRegistration.builder()
+        registration = EventRegistration.builder()
                 .id(19)
                 .event(event)
                 .user(user)
+                .status(RegistrationStatus.CONFIRMED)
                 .build();
 
         when(eventValidationService.getEvent(7)).thenReturn(event);
+    }
+
+    private void stubAwardRequest() {
         when(eventRegistrationRepository.findByIdAndEventId(19, 7))
                 .thenReturn(Optional.of(registration));
+    }
+
+    private void stubHonorSave() {
         when(honorItemRepository.save(any(HonorItem.class))).thenAnswer(invocation -> {
             HonorItem honor = invocation.getArgument(0);
             honor.setId(23);
             return honor;
         });
-        when(userHonorRepository.countByUser_IdAndHonor_TypeIn(eq(11), anyCollection()))
-                .thenReturn(1L);
     }
 
     @Test
     void firstMedalStartsAtPriorityOne() {
+        stubAwardRequest();
+        stubHonorSave();
         when(userHonorRepository.findMaxPriorityByUserAndHonorTypes(eq(11), anyCollection()))
                 .thenReturn(0);
 
@@ -97,6 +114,8 @@ class HonorServiceImplMedalPriorityTest {
 
     @Test
     void nextMedalAppendsAfterAllExistingTiers() {
+        stubAwardRequest();
+        stubHonorSave();
         when(userHonorRepository.findMaxPriorityByUserAndHonorTypes(eq(11), anyCollection()))
                 .thenReturn(4);
 
@@ -108,6 +127,85 @@ class HonorServiceImplMedalPriorityTest {
                 argThat(types -> types.containsAll(List.of(
                         HonorType.GOLD, HonorType.SILVER, HonorType.BRONZE)) && types.size() == 3)
         );
+    }
+
+    @Test
+    void candidateListIncludesOnlyConfirmedRegistrations() {
+        User confirmedUser = userWithProfile(11);
+        User pendingUser = userWithProfile(12);
+        EventRegistration confirmed = EventRegistration.builder()
+                .id(19).event(event).user(confirmedUser)
+                .status(RegistrationStatus.CONFIRMED).build();
+        EventRegistration pending = EventRegistration.builder()
+                .id(20).event(event).user(pendingUser)
+                .status(RegistrationStatus.PENDING).build();
+        EventRegistration waitlisted = EventRegistration.builder()
+                .id(21).event(event).user(userWithProfile(13))
+                .status(RegistrationStatus.WAITLISTED).build();
+        EventRegistration rejected = EventRegistration.builder()
+                .id(22).event(event).user(userWithProfile(14))
+                .status(RegistrationStatus.REJECTED).build();
+        when(eventRegistrationRepository.findByEventId(7))
+                .thenReturn(List.of(confirmed, pending, waitlisted, rejected));
+        when(honorItemRepository.findAllByEventIdAndTypeIn(eq(7), anyCollection())).thenReturn(List.of());
+        when(userHonorRepository.findAllByHonorIn(anyList())).thenReturn(List.of());
+        when(participantDisplayMapper.toDisplay(confirmedUser)).thenReturn(
+                ParticipantDisplayResponse.builder().name("Confirmed").build());
+
+        List<MedalCandidateResponse> candidates = honorService.getEligibleParticipants(7).getData();
+
+        assertEquals(1, candidates.size());
+        assertEquals(19, candidates.get(0).getRegistrationId());
+        assertEquals(11, candidates.get(0).getUserId());
+    }
+
+    @Test
+    void awardRejectsNonConfirmedRegistration() {
+        stubAwardRequest();
+        registration.setStatus(RegistrationStatus.WAITLISTED);
+
+        assertThrows(BadRequestException.class, this::awardGold);
+
+        verify(honorItemRepository, never()).save(any(HonorItem.class));
+        verify(userHonorRepository, never()).save(any(UserHonor.class));
+    }
+
+    @Test
+    void teamAwardIncludesOnlyConfirmedMembers() {
+        stubAwardRequest();
+        stubHonorSave();
+        EventTeam team = EventTeam.builder().id(31).teamName("Team A").build();
+        registration.setTeam(team);
+        User confirmedMember = User.builder().id(11).username("confirmed").build();
+        User pendingMember = User.builder().id(12).username("pending").build();
+        EventRegistration confirmed = EventRegistration.builder()
+                .id(19).event(event).user(confirmedMember).team(team)
+                .status(RegistrationStatus.CONFIRMED).build();
+        EventRegistration pending = EventRegistration.builder()
+                .id(20).event(event).user(pendingMember).team(team)
+                .status(RegistrationStatus.PENDING).build();
+        EventRegistration rejected = EventRegistration.builder()
+                .id(21).event(event).user(User.builder().id(13).username("rejected").build()).team(team)
+                .status(RegistrationStatus.REJECTED).build();
+        EventRegistration waitlisted = EventRegistration.builder()
+                .id(22).event(event).user(User.builder().id(14).username("waitlisted").build()).team(team)
+                .status(RegistrationStatus.WAITLISTED).build();
+        when(eventRegistrationRepository.findByEventIdAndTeamId(7, 31))
+                .thenReturn(List.of(confirmed, pending, rejected, waitlisted));
+        when(userHonorRepository.findMaxPriorityByUserAndHonorTypes(eq(11), anyCollection()))
+                .thenReturn(0);
+        honorService.awardMedal(7, AwardMedalRequest.builder()
+                .registrationId(19).medalType(MedalType.GOLD).build());
+
+        ArgumentCaptor<UserHonor> captor = ArgumentCaptor.forClass(UserHonor.class);
+        verify(userHonorRepository).save(captor.capture());
+        assertEquals(11, captor.getValue().getUser().getId());
+        verify(userHonorRepository, never()).save(argThat(saved -> saved.getUser().getId() == 12));
+    }
+
+    private User userWithProfile(Integer id) {
+        return User.builder().id(id).profile(UserProfile.builder()
+                .courseId(1).admissionYear(2024).build()).build();
     }
 
     private void awardGold() {

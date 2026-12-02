@@ -8,7 +8,6 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 
@@ -29,9 +28,6 @@ import com.example.campusconnect.feature.profile.ui.panels.interests.InterestsPa
 import com.example.campusconnect.feature.profile.ui.panels.interests.ManageInterestsPanel
 import com.example.campusconnect.feature.profile.viewmodel.MyProfileViewModel
 import com.example.clubs.ui.ClubDetailRoute
-
-private val HeaderBadgePalette = listOf(Color(0xFF2196F3), Color(0xFF9C27B0), Color(0xFF00C853))
-private val HeaderMedalPalette = listOf(Color(0xFFFFA000), Color(0xFF9E9E9E))
 
 //-------------------------------
 // My Profile Screen
@@ -184,7 +180,7 @@ fun MyProfileScreen(
                             BottomBarButton(
                                 text = "Done",
                                 icon = Icons.Outlined.Check,
-                                onClick = vm::closeManagePanel
+                                onClick = vm::saveHonorPriorities
                             )
                         )
                     )
@@ -261,13 +257,8 @@ fun MyProfileScreen(
                 username = currentProfile.username,
                 bio = currentProfile.bio,
 
-                badgeColors = currentProfile.headerBadges.mapIndexed { index, _ ->
-                    HeaderBadgePalette[index % HeaderBadgePalette.size]
-                },
-
-                medalColors = currentProfile.headerMedals.mapIndexed { index, _ ->
-                    HeaderMedalPalette[index % HeaderMedalPalette.size]
-                },
+                headerBadges = currentProfile.headerBadges,
+                headerMedals = currentProfile.headerMedals,
 
                 isEditMode = vm.isEditMode,
 

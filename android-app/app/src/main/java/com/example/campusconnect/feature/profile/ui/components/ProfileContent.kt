@@ -69,11 +69,10 @@ fun ProfileContent(
     hostelsError: String? = null,
     onRetryHostels: () -> Unit = {}
 ) {
-    val canShowPhone =
-        mode == ProfileMode.OWN || profile.showPhone
+    val canShowPhone = mode == ProfileMode.OWN || profile.phone.isNotBlank()
 
-    val canShowSocials =
-        mode == ProfileMode.OWN || profile.showSocials
+    val canShowSocials = mode == ProfileMode.OWN ||
+        profile.github.isNotBlank() || profile.linkedin.isNotBlank() || profile.instagram.isNotBlank()
 
     val context = LocalContext.current
 
@@ -351,7 +350,7 @@ fun ProfileContent(
                     SectionDivider()
                 }
 
-                if ((mode == ProfileMode.OWN || profile.showHometown) && profile.hometown.isNotBlank()) {
+                if (profile.hometown.isNotBlank()) {
                     InfoRow(
                         Icons.Outlined.LocationOn,
                         "HOMETOWN",
@@ -361,8 +360,8 @@ fun ProfileContent(
                     SectionDivider()
                 }
 
-                val canShowGender = mode == ProfileMode.OWN || profile.showGender
-                val canShowAge = mode == ProfileMode.OWN || profile.showAge
+                val canShowGender = mode == ProfileMode.OWN || profile.gender.isNotBlank()
+                val canShowAge = mode == ProfileMode.OWN || profile.age != null
                 if ((canShowGender && profile.gender.isNotBlank()) || (canShowAge && profile.age != null)) {
                     GenderAgeRow(
                         gender = profile.gender.takeIf { canShowGender }.orEmpty(),

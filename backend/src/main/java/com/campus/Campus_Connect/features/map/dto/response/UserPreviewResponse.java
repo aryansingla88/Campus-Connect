@@ -1,6 +1,10 @@
 package com.campus.Campus_Connect.features.map.dto.response;
 
 import lombok.*;
+import com.campus.Campus_Connect.features.connection.dto.ConnectionRelationshipStatus;
+import com.campus.Campus_Connect.features.honor.dto.response.HonorResponse;
+
+import java.util.List;
 
 @Getter
 @Setter
@@ -24,4 +28,8 @@ public class UserPreviewResponse {
     private String bio;
 
     private Integer mutualConnectionsCount;
+
+    private ConnectionRelationshipStatus relationshipStatus;
+    private List<HonorResponse> headerBadges;
+    private List<HonorResponse> headerMedals;
 }

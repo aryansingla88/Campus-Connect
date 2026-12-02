@@ -211,21 +211,11 @@ class ApiMapRepo(
             courseRepository.getCourseById(courseId)
         }
 
-        val relationshipStatus = runCatching {
-            val profileResponse =
-                RetrofitClient.profileApi.getProfile(userId)
-
-            profileResponse.body()
-                ?.takeIf {
-                    profileResponse.isSuccessful && it.success
-                }
-                ?.data?.relationshipStatus
-        }.getOrNull()
-
+        // The map preview endpoint supplies relationship status and
+        // header honors together with the preview fields.
         MapUserMapper.toProfile(
             user,
-            course,
-            relationshipStatus
+            course
         )
     }
 
