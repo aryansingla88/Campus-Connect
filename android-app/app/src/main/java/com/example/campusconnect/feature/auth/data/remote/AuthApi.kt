@@ -2,6 +2,7 @@ package com.example.campusconnect.feature.auth.data.remote
 
 import com.example.campusconnect.core.network.ApiResponse
 import com.example.campusconnect.feature.auth.data.remote.request.LoginRequest
+import com.example.campusconnect.feature.auth.data.remote.request.RefreshTokenRequest
 import com.example.campusconnect.feature.auth.data.remote.request.RegisterRequest
 import com.example.campusconnect.feature.auth.data.remote.response.AuthResponse
 import com.example.campusconnect.feature.auth.data.remote.response.CurrentUserResponse
@@ -27,6 +28,19 @@ interface AuthApi {
     suspend fun register(
         @Body request: RegisterRequest
     ): Response<ApiResponse<AuthResponse>>
+
+    @POST("auth/refresh")
+    suspend fun refresh(
+        @Body request: RefreshTokenRequest
+    ): Response<ApiResponse<AuthResponse>>
+
+    @POST("auth/logout")
+    suspend fun logout(
+        @Body request: RefreshTokenRequest
+    ): Response<ApiResponse<Void>>
+
+    @POST("auth/logout-all")
+    suspend fun logoutAll(): Response<ApiResponse<Void>>
 
     @POST("auth/password-reset/request")
     suspend fun requestPasswordReset(

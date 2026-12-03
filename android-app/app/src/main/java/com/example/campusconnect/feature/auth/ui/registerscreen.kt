@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.campusconnect.R
+import com.example.campusconnect.feature.auth.data.credentials.PasswordCredentialStore
 import com.example.campusconnect.feature.auth.viewmodel.RegisterViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -177,8 +178,10 @@ fun RegisterScreen(
 
 
     LaunchedEffect(registerSuccess) {
-
         if (registerSuccess) {
+            // Registration is still the existing full registration flow. Only after
+            // it succeeds do we offer to save the newly-created login credentials.
+            PasswordCredentialStore.savePassword(context, username.trim(), password)
             onRegisterSuccess()
         }
     }

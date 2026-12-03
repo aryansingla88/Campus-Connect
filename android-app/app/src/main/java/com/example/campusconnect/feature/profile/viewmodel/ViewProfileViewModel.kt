@@ -2,10 +2,15 @@ package com.example.campusconnect.feature.profile.viewmodel
 
 import android.app.Application
 import androidx.compose.runtime.*
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 import com.example.campusconnect.feature.profile.model.PublicUserProfile
@@ -76,6 +81,45 @@ class ViewProfileViewModel(
     fun retryProfileLoad() = loadProfileRequest()
 
     fun retryStatsLoad() = loadStatsRequest()
+
+    suspend fun refreshProfileData() {
+        coroutineScope {
+            awaitAll(async { refreshProfile() }, async { refreshStats() })
+        }
+        when (activePanel) {
+            StatPanel.CONNECTIONS -> repository.getUserConnections(userId).onSuccess { connections.replaceAll(it) }
+            StatPanel.CLUBS -> repository.getUserClubs(userId).onSuccess { clubs.replaceAll(it) }
+            StatPanel.INTERESTS -> repository.getUserInterests(userId).onSuccess { interests.replaceAll(it) }
+            StatPanel.HONOR -> repository.getUserHonors(userId).onSuccess {
+                honorRank = it.honorRank; badges.replaceAll(it.badges); medals.replaceAll(it.medals)
+            }
+            null -> Unit
+        }
+    }
+
+    private suspend fun refreshProfile() {
+        if (isProfileLoading) snapshotFlow { isProfileLoading }.first { !it }
+        isProfileLoading = true
+        profileLoadError = null
+        try {
+            repository.getProfile(userId).onSuccess { profile = it; hasLoadedProfile = true }
+                .onFailure { profileLoadError = it.message ?: "Couldn't load profile." }
+        } catch (error: CancellationException) { throw error }
+        catch (error: Exception) { profileLoadError = error.message ?: "Couldn't load profile." }
+        finally { isProfileLoading = false }
+    }
+
+    private suspend fun refreshStats() {
+        if (isStatsLoading) snapshotFlow { isStatsLoading }.first { !it }
+        isStatsLoading = true
+        statsLoadError = null
+        try {
+            repository.getUserStats(userId).onSuccess { stats = it; hasLoadedStats = true }
+                .onFailure { statsLoadError = it.message ?: "Couldn't load profile stats." }
+        } catch (error: CancellationException) { throw error }
+        catch (error: Exception) { statsLoadError = error.message ?: "Couldn't load profile stats." }
+        finally { isStatsLoading = false }
+    }
 
     private fun loadProfileRequest() {
         if (isProfileLoading || hasLoadedProfile) return
@@ -368,4 +412,9 @@ class ViewProfileViewModel(
             }
         }
     }
+}
+
+private fun <T> androidx.compose.runtime.snapshots.SnapshotStateList<T>.replaceAll(items: List<T>) {
+    clear()
+    addAll(items)
 }

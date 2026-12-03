@@ -40,6 +40,29 @@ public class AuthController {
         return authService.login(request);
     }
 
+    @PostMapping("/refresh")
+    public ApiResponse<AuthResponse> refresh(
+            @Valid @RequestBody RefreshTokenRequest request
+    ) {
+        return authService.refreshSession(request.getRefreshToken());
+    }
+
+    /**
+     * Refresh-token logout is intentionally public: possession of the opaque
+     * refresh token is the credential needed to revoke this device session.
+     */
+    @PostMapping("/logout")
+    public ApiResponse<Void> logout(
+            @Valid @RequestBody RefreshTokenRequest request
+    ) {
+        return authService.logout(request.getRefreshToken());
+    }
+
+    @PostMapping("/logout-all")
+    public ApiResponse<Void> logoutAll() {
+        return authService.logoutAll();
+    }
+
     @PostMapping("/password-reset/request")
     public ApiResponse<Void> requestPasswordReset(
             @RequestBody RequestPasswordResetRequest request

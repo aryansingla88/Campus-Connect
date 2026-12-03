@@ -1,21 +1,10 @@
-/*
-StateFlow is basically:
-“A variable whose changes can be watched by other parts of the program.”
-
-StateFlow is different
-val x = MutableStateFlow(5)
-
-Now when:
-
-x.value = 10
-
-anything watching x
-immediately gets notified.
- */
 package com.example.campusconnect.feature.auth.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,10 +15,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Visibility
@@ -55,8 +46,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -65,7 +59,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.launch
 import com.example.campusconnect.R
+import com.example.campusconnect.feature.auth.data.credentials.PasswordCredentialStore
 import com.example.campusconnect.feature.auth.viewmodel.LoginViewModel
 import com.example.campusconnect.feature.auth.viewmodel.PasswordResetViewModel
 
@@ -78,6 +74,10 @@ fun LoginScreen(
     passwordResetViewModel: PasswordResetViewModel = viewModel()
 ) {
 //collectAsState means that donot collect a static value, collect as state, i.e. update as state changes
+    val context = LocalContext.current
+    var usedSavedCredential by remember { mutableStateOf(false) }
+    var savePasswordRequested by remember { mutableStateOf(false) }
+
     val username by viewModel.username.collectAsState()
     val password by viewModel.password.collectAsState()
     val warning by viewModel.warning.collectAsState()
@@ -121,9 +121,33 @@ fun LoginScreen(
     // UI-only state (no logic change): toggles password visibility in the field
     var passwordVisible by remember { mutableStateOf(false) }
 
+    // Ask Android's Credential Manager for a saved password when the login
+    // screen opens. The system owns the account picker; no app-specific button
+    // or separate login mode is needed. If the user dismisses it or has no saved
+    // credential, the normal manual login form remains available.
+    LaunchedEffect(Unit) {
+        val saved = PasswordCredentialStore.getSavedPassword(context)
+        if (saved != null) {
+            usedSavedCredential = true
+            viewModel.onUsernameChange(saved.username)
+            viewModel.onPasswordChange(saved.password)
+            viewModel.login()
+        }
+    }
+
     // navigation trigger
     LaunchedEffect(loginSuccess) {
         if (loginSuccess) {
+            // Offer to save/update credentials only after the backend accepted the login.
+            if (!usedSavedCredential &&
+                (savePasswordRequested ||
+                        PasswordCredentialStore.shouldOfferSavePassword(context, username))
+            ) {
+                // Explicit checkbox selection always allows the user to save
+                // later, even if the automatic first-login offer was dismissed.
+                PasswordCredentialStore.markSavePasswordPrompted(context, username)
+                PasswordCredentialStore.savePassword(context, username.trim(), password)
+            }
             onLoginSuccess()
         }
     }
@@ -201,7 +225,10 @@ fun LoginScreen(
                     // Username
                     OutlinedTextField(
                         value = username,
-                        onValueChange = viewModel::onUsernameChange,
+                        onValueChange = {
+                            usedSavedCredential = false
+                            viewModel.onUsernameChange(it)
+                        },
 
                         placeholder = {
                             Text(
@@ -244,7 +271,10 @@ fun LoginScreen(
                     // Password
                     OutlinedTextField(
                         value = password,
-                        onValueChange = viewModel::onPasswordChange,
+                        onValueChange = {
+                            usedSavedCredential = false
+                            viewModel.onPasswordChange(it)
+                        },
 
                         placeholder = {
                             Text(
@@ -300,13 +330,59 @@ fun LoginScreen(
                             .height(56.dp)
                     )
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
 
-                    // Forgot password, right-aligned
+
+                    // Save password option on the left; forgot password on the right.
+                    // The checkbox is UI state only and starts unchecked.
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.toggleable(
+                                value = savePasswordRequested,
+                                role = Role.Checkbox,
+                                onValueChange = { savePasswordRequested = it }
+                            )
+                        ) {
+                            // Compact custom checkbox: no Material 3 48dp layout reservation.
+                            Box(
+                                modifier = Modifier
+                                    .size(14.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(
+                                        if (savePasswordRequested) Color(0xFFFF7A3D)
+                                        else Color.Transparent
+                                    )
+                                    .border(
+                                        width = 1.5.dp,
+                                        color = Color(0xFFFF9A70),
+                                        shape = RoundedCornerShape(2.dp)
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (savePasswordRequested) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.width(8.dp))
+
+                            Text(
+                                text = "Save password",
+                                color = Color(0xFFE98259),
+                                fontSize = 13.sp
+                            )
+                        }
+
                         Text(
                             text = "Forgot Password?",
                             color = Color(0xFFFF7A3D),
@@ -524,3 +600,4 @@ fun LoginScreen(
     }
 }
 //NOTE: funloginscreen() -> box -> column -> card(Welcome Back, fields, submit, OR, register)
+

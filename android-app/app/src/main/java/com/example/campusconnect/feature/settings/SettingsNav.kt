@@ -17,6 +17,7 @@ import com.example.campusconnect.feature.settings.ui.screen.SettingsScreen
 import com.example.campusconnect.feature.settings.viewmodel.SettingsViewModel
 import com.example.campusconnect.core.session.SessionManager
 import com.example.campusconnect.core.session.AppAccessPolicy
+import com.example.campusconnect.feature.auth.session.AuthSessionManager
 
 // --- Route constants -----------------------------------------------------------------
 object SettingsRoutes {
@@ -100,7 +101,7 @@ fun NavGraphBuilder.SettingsNav(
                 onLogout = {
                     val authenticatedHome = SessionManager.accountRole.value
                         ?.let(AppAccessPolicy::startRoute) ?: "map"
-                    SessionManager.clearSession()
+                    AuthSessionManager.logoutCurrentDevice()
                     navController.navigate("login") {
                         popUpTo(authenticatedHome) { inclusive = true }
                         launchSingleTop = true
