@@ -6,6 +6,9 @@ import com.campus.Campus_Connect.features.auth.dto.response.AuthResponse;
 import com.campus.Campus_Connect.features.auth.dto.response.UserResponse;
 import com.campus.Campus_Connect.features.auth.dto.response.VerifyPasswordResetOtpResponse;
 import com.campus.Campus_Connect.features.auth.service.AuthService;
+import com.campus.Campus_Connect.features.security.RegistrationRateLimiter;
+import jakarta.validation.Valid;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.http.HttpStatus;
@@ -16,11 +19,17 @@ import org.springframework.http.HttpStatus;
 public class AuthController {
 
     private final AuthService authService;
+    private final RegistrationRateLimiter registrationRateLimiter;
 
     @PostMapping("/register")
     public ApiResponse<AuthResponse> register(
-            @RequestBody RegisterRequest request
+            @Valid @RequestBody RegisterRequest request,
+            HttpServletRequest servletRequest
     ) {
+        registrationRateLimiter.check(
+                servletRequest.getRemoteAddr(),
+                request.getEmail()
+        );
         return authService.register(request);
     }
 

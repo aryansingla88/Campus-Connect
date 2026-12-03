@@ -51,6 +51,10 @@ class RegisterViewModel(application: Application)
             StateFlow<Boolean> =
         _emailVerified
 
+    // null until Google verification identifies the account type.
+    private val _isStudentAccount = MutableStateFlow<Boolean?>(null)
+    val isStudentAccount: StateFlow<Boolean?> = _isStudentAccount
+
     private val _googleIdToken =
         MutableStateFlow<String?>(null)
 
@@ -147,12 +151,16 @@ class RegisterViewModel(application: Application)
     }
 
     fun onRollNumberChange(value: String) {
-
+        // Numeric local parts are students; non-numeric local parts are teachers.
         val filtered = value.filter {
-            it.isDigit()
-        }
-        if (filtered.length <= 12) {
+            it.isLetterOrDigit() || it == '.' || it == '_' || it == '-'
+        }.take(64)
+
+        if (filtered != _rollNumber.value) {
             _rollNumber.value = filtered
+            _emailVerified.value = false
+            _googleIdToken.value = null
+            _isStudentAccount.value = null
         }
     }
 
@@ -209,263 +217,96 @@ class RegisterViewModel(application: Application)
     // =========================
 
     fun register() {
-        /*
-        trim()
-        is a String member function that:
-        “removes spaces/newlines from the beginning and end of a string.”
-         */
-
         val username = _username.value.trim()
-        val rollNumber =
-            _rollNumber.value.trim()
-
-        val email =
-            "$rollNumber@nitkkr.ac.in"
-        val password = _password.value.trim()
-        val confirmPassword = _confirmPassword.value.trim()
+        val identifier = _rollNumber.value.trim()
+        val email = "$identifier@nitkkr.ac.in"
+        val password = _password.value
+        val confirmPassword = _confirmPassword.value
+        val student = _isStudentAccount.value == true
 
         val realName = _realName.value.trim()
         val selectedCourse = _selectedCourse.value
-        val admissionYear = admissionYear.value.trim()
+        val admissionYear = _admissionYear.value.trim()
         val gender = _gender.value.trim()
         val dob = _dob.value.trim()
 
-        if (!_emailVerified.value) {
+        fun reject(message: String) {
+            viewModelScope.launch { _messageEvent.emit(message) }
+        }
 
-            viewModelScope.launch {
-                _messageEvent.emit(
-                    "Verify your email with Google first"
-                )
-            }
-
+        if (!_emailVerified.value || _googleIdToken.value.isNullOrBlank()) {
+            reject("Verify your institutional email first")
             return
         }
 
-        val googleIdToken =
-            _googleIdToken.value
-
-        if (googleIdToken.isNullOrBlank()) {
-
-            viewModelScope.launch {
-                _messageEvent.emit(
-                    "Google verification is required"
-                )
-            }
-
+        if (!Regex("^[A-Za-z0-9_]{6,20}$").matches(username)) {
+            reject("Username must be 6-20 chars with letters, numbers or underscore")
             return
         }
 
-        // empty checks
-
-        val usernameRegex =
-            Regex("^[A-Za-z0-9_]{6,20}$")
-
-        if (!usernameRegex.matches(username)) {
-
-            viewModelScope.launch {
-
-                _messageEvent.emit(
-                    "Username must be 6-20 chars with letters, numbers or underscore"
-                )
-            }
-
-            return
-        }
-
-        if (rollNumber.length !in 6..12) {
-
-            viewModelScope.launch {
-
-                _messageEvent.emit(
-                    "Roll number must be 6-12 digits"
-                )
-            }
-
-            return
-        }
-
-        if (password.isEmpty()) {
-            viewModelScope.launch {
-
-                _messageEvent.emit(
-                    "Password cannot be empty"
-                )
-            }
-            return
-        }
-        val passwordRegex = Regex(
-            "^(?=.*[A-Z])(?=.*[a-z])(?=.*\\d)(?=.*[@#\$%^&+=!]).{8,16}$"
-        )
+        val passwordRegex = Regex("^(?=.*[A-Z])(?=.*[a-z])(?=.*\\d)(?=.*[@#\\$%^&+=!]).{8,16}$")
         if (!passwordRegex.matches(password)) {
-            viewModelScope.launch {
-
-                _messageEvent.emit(
-                    "Password must contain uppercase, lowercase, number and special character. Should have 8-16 length."
-                )
-            }
-
+            reject("Password must contain uppercase, lowercase, number and special character. Should have 8-16 length.")
             return
         }
-
-        if (password.length !in 8..16) {
-            viewModelScope.launch {
-
-                _messageEvent.emit(
-                    "Password must be 8-16 characters"
-                )
-            }
-            return
-        }
-
         if (password != confirmPassword) {
-            viewModelScope.launch {
-
-                _messageEvent.emit(
-                    "Passwords do not match"
-                )
-            }
+            reject("Passwords do not match")
             return
         }
 
-        if (realName.isEmpty()) {
-            viewModelScope.launch {
+        var backendDob: String? = null
+        if (student) {
+            if (realName.isEmpty()) { reject("Enter your real name"); return }
+            if (selectedCourse == null) { reject("Select course"); return }
+            if (admissionYear.isEmpty()) { reject("Select admission year"); return }
+            if (gender.isEmpty()) { reject("Select gender"); return }
+            if (dob.isEmpty()) { reject("Enter DOB"); return }
 
-                _messageEvent.emit(
-                    "Enter your real name"
-                )
+            backendDob = try {
+                val parts = dob.split("/")
+                require(parts.size == 3)
+                String.format("%04d-%02d-%02d", parts[2].toInt(), parts[1].toInt(), parts[0].toInt())
+            } catch (_: Exception) {
+                reject("Invalid DOB")
+                return
             }
-            return
         }
-
-        if (selectedCourse == null) {
-            viewModelScope.launch {
-
-                _messageEvent.emit(
-                    "Select course"
-                )
-            }
-
-            return
-        }
-
-        if (admissionYear.isEmpty()) {
-            viewModelScope.launch {
-
-                _messageEvent.emit(
-                    "Enter year"
-                )
-            }
-            return
-        }
-
-        if (gender.isEmpty()) {
-            viewModelScope.launch {
-
-                _messageEvent.emit(
-                    "Enter gender"
-                )
-            }
-            return
-        }
-
-        if (dob.isEmpty()) {
-            viewModelScope.launch {
-
-                _messageEvent.emit(
-                    "Enter DOB"
-                )
-            }
-            return
-        }
-
-        val backendDob = try {
-            val parts = dob.split("/")
-
-            if (parts.size != 3) {
-                throw IllegalArgumentException("Invalid DOB format")
-            }
-
-            val day = parts[0].toInt()
-            val month = parts[1].toInt()
-            val year = parts[2].toInt()
-
-            String.format(
-                "%04d-%02d-%02d",
-                year,
-                month,
-                day
-            )
-
-        } catch (e: Exception) {
-
-            viewModelScope.launch {
-                _messageEvent.emit("Invalid DOB")
-            }
-
-            return
-        }
-
 
         val request = RegisterRequest(
             username = username,
             email = email,
             password = password,
-            fullName = realName,
-            courseId = selectedCourse.courseId,
-            admissionYear = admissionYear.toInt(),
-            gender = gender,
+            fullName = if (student) realName else "A",
+            courseId = if (student) selectedCourse?.courseId else null,
+            admissionYear = if (student) admissionYear.toIntOrNull() else null,
+            gender = if (student) gender else null,
             dob = backendDob,
-            rollNumber = rollNumber,
-            googleIdToken = googleIdToken
+            rollNumber = if (student) identifier else null,
+            googleIdToken = _googleIdToken.value!!
         )
 
         viewModelScope.launch {
-
-            authRepository
-                .register(request)
+            authRepository.register(request)
                 .onSuccess {
                     _registerSuccess.value = true
-
-                    _messageEvent.emit(
-                        "Registration successful"
-                    )
+                    _messageEvent.emit("Registration successful")
                 }
                 .onFailure { error ->
-                    _messageEvent.emit(
-                        error.message
-                            ?: "Registration failed"
-                    )
+                    _messageEvent.emit(error.message ?: "Registration failed")
                 }
         }
     }
-
 
     fun verifyGoogleEmail(context: Context) {
 
         Log.e("TEST_AUTH", "VERIFY GOOGLE EMAIL FUNCTION ENTERED")
 
-        val rollNumber =
-            _rollNumber.value.trim()
+        val identifier = _rollNumber.value.trim()
 
-        if (rollNumber.isEmpty()) {
-
+        if (identifier.isEmpty() || !Regex("^[A-Za-z0-9._-]+$").matches(identifier)) {
             viewModelScope.launch {
-                _messageEvent.emit(
-                    "Enter roll number"
-                )
+                _messageEvent.emit("Enter a valid institutional email prefix")
             }
-
-            return
-        }
-
-        if (rollNumber.length !in 6..12) {
-
-            viewModelScope.launch {
-                _messageEvent.emit(
-                    "Roll number must be 6-12 digits"
-                )
-            }
-
             return
         }
 
@@ -480,8 +321,13 @@ class RegisterViewModel(application: Application)
 
                 is GoogleEmailVerificationResult.Success -> {
 
+                    if (_rollNumber.value.trim() != identifier) {
+                        _messageEvent.emit("Email changed. Please verify again.")
+                        return@launch
+                    }
+
                     val expectedEmail =
-                        "$rollNumber@nitkkr.ac.in"
+                        "$identifier@nitkkr.ac.in"
 
                     if (
                         result.email.equals(
@@ -495,6 +341,7 @@ class RegisterViewModel(application: Application)
 
                         _emailVerified.value =
                             true
+                        _isStudentAccount.value = identifier.matches(Regex("^[0-9]+$"))
 
                         _messageEvent.emit(
                             "Email verified successfully"
@@ -507,6 +354,7 @@ class RegisterViewModel(application: Application)
 
                         _emailVerified.value =
                             false
+                        _isStudentAccount.value = null
 
                         _messageEvent.emit(
                             "Google account does not match $expectedEmail"
@@ -519,6 +367,7 @@ class RegisterViewModel(application: Application)
                     _googleIdToken.value = null
 
                     _emailVerified.value = false
+                    _isStudentAccount.value = null
 
                     _messageEvent.emit(
                         result.message

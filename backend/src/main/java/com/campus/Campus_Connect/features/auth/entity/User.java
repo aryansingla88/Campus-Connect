@@ -35,8 +35,9 @@ public class User {
 
     public enum Role {
         STUDENT,
-        CLUB_ADMIN,
         TEACHER,
+        AUTHORITY,
+        TESTER,
         DEV,
         CAMPUS_CONNECT,
         // Retained only so existing database values deserialize without being

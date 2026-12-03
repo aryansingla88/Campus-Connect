@@ -10,15 +10,15 @@ data class RegisterRequest(
 
     val fullName: String,
 
-    val courseId: Int,
+    val courseId: Int?,
 
-    val admissionYear: Int,
+    val admissionYear: Int?,
 
-    val gender: String,
+    val gender: String?,
 
-    val dob: String,
+    val dob: String?,
 
-    val rollNumber: String,
+    val rollNumber: String?,
 
     val googleIdToken: String
 )

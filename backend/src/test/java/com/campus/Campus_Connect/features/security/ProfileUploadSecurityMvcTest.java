@@ -24,6 +24,7 @@ import java.util.Optional;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -84,11 +85,47 @@ class ProfileUploadSecurityMvcTest {
                 .isBanned(false)
                 .build();
         when(jwtService.extractUserId("test-token")).thenReturn(42);
+        when(jwtService.extractRole("test-token")).thenReturn("STUDENT");
         when(userRepository.findById(42)).thenReturn(Optional.of(user));
 
         mockMvc.perform(get("/users/me").header("Authorization", "Bearer test-token"))
                 .andExpect(status().isOk())
                 .andExpect(content().string("protected"));
+    }
+
+
+    @Test
+    void teacherCanLoadPoiAndSettingsButCannotReadOrEditProfiles() throws Exception {
+        var teacher = com.campus.Campus_Connect.features.auth.entity.User.builder()
+                .id(43)
+                .role(com.campus.Campus_Connect.features.auth.entity.User.Role.TEACHER)
+                .isBanned(false)
+                .build();
+        when(jwtService.extractUserId("teacher-token")).thenReturn(43);
+        when(jwtService.extractRole("teacher-token")).thenReturn("TEACHER");
+        when(userRepository.findById(43)).thenReturn(Optional.of(teacher));
+
+        mockMvc.perform(get("/map/poi").header("Authorization", "Bearer teacher-token"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("poi"));
+
+        mockMvc.perform(get("/settings/preferences")
+                        .header("Authorization", "Bearer teacher-token"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("settings"));
+
+        mockMvc.perform(get("/clubs/users/me")
+                        .header("Authorization", "Bearer teacher-token"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("my-clubs"));
+
+        mockMvc.perform(get("/users/me")
+                        .header("Authorization", "Bearer teacher-token"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(patch("/users/me")
+                        .header("Authorization", "Bearer teacher-token"))
+                .andExpect(status().isForbidden());
     }
 
     @RestController
@@ -101,6 +138,26 @@ class ProfileUploadSecurityMvcTest {
         @GetMapping("/users/me")
         String protectedProfile() {
             return "protected";
+        }
+
+        @org.springframework.web.bind.annotation.PatchMapping("/users/me")
+        String updateProfile() {
+            return "updated";
+        }
+
+        @GetMapping("/map/poi")
+        String poi() {
+            return "poi";
+        }
+
+        @GetMapping("/settings/preferences")
+        String settings() {
+            return "settings";
+        }
+
+        @GetMapping("/clubs/users/me")
+        String myClubs() {
+            return "my-clubs";
         }
     }
 }
