@@ -68,6 +68,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -93,6 +94,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.campusconnect.core.session.SessionManager
+import com.example.campusconnect.core.session.AppAccessPolicy
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
@@ -1445,6 +1448,8 @@ private fun NotifyMeButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val accountRole by SessionManager.accountRole.collectAsState()
+    val notificationsEnabled = AppAccessPolicy.canUseNotifications(accountRole)
     val bellRotation = remember { Animatable(0f) }
 
     LaunchedEffect(isNotified) {
@@ -1487,7 +1492,7 @@ private fun NotifyMeButton(
                     Modifier
                 }
             )
-            .clickable {
+            .clickable(enabled = notificationsEnabled) {
                 onClick()
             },
         horizontalArrangement = Arrangement.Center,

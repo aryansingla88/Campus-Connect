@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.NearMe
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -49,6 +50,7 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,10 +75,22 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.campusconnect.R
+import com.example.campusconnect.core.session.SessionManager
+import com.example.campusconnect.core.session.AppAccessPolicy
 import com.example.campusconnect.feature.map.model.MapEventInfo
 import com.example.campusconnect.feature.map.ui.util.formatEventDate
 import com.example.campusconnect.feature.map.ui.util.formatEventTimeRange
 import kotlin.math.roundToInt
+
+
+// ============================================================================
+// SHARED BUTTON STYLE
+// ============================================================================
+
+private val ActionButtonShape = RoundedCornerShape(16.dp)
+private val ActionButtonHeight = 46.dp
+private val ActionButtonBorder = 2.dp
+private val OrangeTint = Color(0xFFFFF4EC)
 
 
 // ============================================================================
@@ -89,9 +103,9 @@ internal fun NotifyMeButton(
     modifier: Modifier = Modifier
 ) {
 
-    var isNotified by remember {
-        mutableStateOf(false)
-    }
+    val accountRole by SessionManager.accountRole.collectAsState()
+    val notificationsEnabled = AppAccessPolicy.canUseNotifications(accountRole)
+    var isNotified by remember { mutableStateOf(false) }
 
     val bellRotation = remember {
         Animatable(0f)
@@ -118,49 +132,38 @@ internal fun NotifyMeButton(
         }
     }
 
-    val backgroundColor =
-        if (isNotified) {
-            OrangePrimary
-        } else {
-            Color.White
-        }
+    // Keep the restriction visible as well as functional for STUDENT accounts.
+    val backgroundColor = when {
+        !notificationsEnabled -> Color(0xFFF0F0F0)
+        isNotified -> OrangePrimary
+        else -> OrangeTint
+    }
 
-    val contentColor =
-        if (isNotified) {
-            Color.White
-        } else {
-            OrangePrimary
-        }
+    val contentColor = when {
+        !notificationsEnabled -> Color(0xFF8A8A8A)
+        isNotified -> Color.White
+        else -> OrangePrimary
+    }
+
+    val borderColor = if (notificationsEnabled) OrangePrimary else Color(0xFFCCCCCC)
 
     Row(
         modifier = modifier
-            .height(48.dp)
-            .clip(
-                RoundedCornerShape(14.dp)
+            .height(ActionButtonHeight)
+            .clip(ActionButtonShape)
+            .background(backgroundColor)
+            .border(
+                width = ActionButtonBorder,
+                color = borderColor,
+                shape = ActionButtonShape
             )
-            .background(
-                backgroundColor
-            )
-            .then(
-                if (!isNotified) {
-
-                    Modifier.border(
-                        width = 1.dp,
-                        color = BorderOrange,
-                        shape = RoundedCornerShape(
-                            14.dp
-                        )
-                    )
-
-                } else {
-                    Modifier
+            .clickable(enabled = notificationsEnabled) {
+                // Re-check at the action boundary so a restricted account can
+                // never invoke the notification callback.
+                if (notificationsEnabled) {
+                    isNotified = !isNotified
+                    onClick()
                 }
-            )
-            .clickable {
-
-                isNotified = !isNotified
-
-                onClick()
             },
         horizontalArrangement =
             Arrangement.Center,
@@ -171,15 +174,14 @@ internal fun NotifyMeButton(
         Icon(
             imageVector =
                 Icons.Default.Notifications,
-            contentDescription =
-                if (isNotified) {
-                    "Notified"
-                } else {
-                    "Notify me"
-                },
+            contentDescription = when {
+                !notificationsEnabled -> "Notifications unavailable for this account"
+                isNotified -> "Notified"
+                else -> "Notify me"
+            },
             tint = contentColor,
             modifier = Modifier
-                .size(18.dp)
+                .size(17.dp)
                 .graphicsLayer {
                     rotationZ =
                         bellRotation.value
@@ -187,7 +189,7 @@ internal fun NotifyMeButton(
         )
 
         Spacer(
-            modifier = Modifier.width(6.dp)
+            modifier = Modifier.width(8.dp)
         )
 
         Text(
@@ -205,6 +207,47 @@ internal fun NotifyMeButton(
 }
 
 
+// ============================================================================
+// DISCUSSION BUTTON
+// ============================================================================
+
+@Composable
+internal fun DiscussionButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector = Icons.Outlined.ChatBubbleOutline
+) {
+    Row(
+        modifier = modifier
+            .height(ActionButtonHeight)
+            .clip(ActionButtonShape)
+            .background(Color.White)
+            .border(
+                width = ActionButtonBorder,
+                color = OrangePrimary,
+                shape = ActionButtonShape
+            )
+            .clickable(onClick = onClick),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = "Discussion",
+            tint = OrangePrimary,
+            modifier = Modifier.size(17.dp)
+        )
+
+        Spacer(modifier = Modifier.width(8.dp))
+
+        Text(
+            text = "Discussion",
+            color = OrangePrimary,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
 // ============================================================================
 // REGISTER BUTTON
 // ============================================================================
@@ -236,43 +279,38 @@ internal fun RegisterActionButton(
         else -> Icons.Default.PersonAdd
     }
 
+    val accentColor: Color? = when {
+        registered -> Color(0xFF18864B)
+        waitingReview -> Color(0xFF7B61A8)
+        rejected -> Color(0xFFC62828)
+        else -> null
+    }
+
     val backgroundColor = when {
-        registered || waitingReview || rejected -> Color.White
+        registered -> Color(0xFFEDF9F1)
+        waitingReview -> Color(0xFFF4F0FA)
+        rejected -> Color(0xFFFDEEEE)
         !enabled -> Color(0xFFE5E5E5)
         else -> OrangePrimary
     }
     val contentColor = when {
-        registered -> Color(0xFF18864B)
-        waitingReview -> Color(0xFF7B61A8)
-        rejected -> Color(0xFFC62828)
+        accentColor != null -> accentColor
         !enabled -> Color(0xFF777777)
         else -> Color.White
     }
 
     Row(
         modifier = modifier
-            .height(48.dp)
-            .clip(
-                RoundedCornerShape(14.dp)
-            )
-            .background(
-                backgroundColor
-            )
+            .height(42.dp)
+            .clip(ActionButtonShape)
+            .background(backgroundColor)
             .then(
-                if (registered || waitingReview || rejected) {
-
+                if (accentColor != null) {
                     Modifier.border(
-                        width = 1.dp,
-                        color = when {
-                            registered -> Color(0xFF18864B)
-                            waitingReview -> Color(0xFF7B61A8)
-                            else -> Color(0xFFC62828)
-                        },
-                        shape = RoundedCornerShape(
-                            14.dp
-                        )
+                        width = ActionButtonBorder,
+                        color = accentColor,
+                        shape = ActionButtonShape
                     )
-
                 } else {
                     Modifier
                 }
@@ -290,21 +328,19 @@ internal fun RegisterActionButton(
             contentDescription =
                 displayLabel,
             tint = contentColor,
-            modifier = Modifier.size(18.dp)
+            modifier = Modifier.size(20.dp)
         )
 
         Spacer(
-            modifier = Modifier.width(6.dp)
+            modifier = Modifier.width(8.dp)
         )
 
         Text(
             text =
                 displayLabel,
             color = contentColor,
-            fontSize = 15.sp,
+            fontSize = 16.sp,
             fontWeight = FontWeight.Bold
         )
     }
 }
-
-

@@ -15,6 +15,8 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import com.example.campusconnect.core.session.SessionManager
+import com.example.campusconnect.core.session.AppAccessPolicy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -189,6 +191,8 @@ fun ClubDetailScreen(
     onRetryMembers: () -> Unit = {},
     onMemberClick: (ProfileClubMember) -> Unit = {},
 ) {
+    val accountRole by SessionManager.accountRole.collectAsState()
+    val notificationsEnabled = AppAccessPolicy.canUseNotifications(accountRole)
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
 
@@ -229,6 +233,7 @@ fun ClubDetailScreen(
                 MembershipActions(
                     status = membershipStatus,
                     loading = isMembershipLoading,
+                    notificationsEnabled = notificationsEnabled,
                     onJoin = onJoinClick,
                     onLeave = { confirmLeave = true },
                     onManage = onManageClick,
@@ -281,6 +286,7 @@ fun ClubDetailScreen(
 private fun MembershipActions(
     status: ClubStatus,
     loading: Boolean,
+    notificationsEnabled: Boolean,
     onJoin: () -> Unit,
     onLeave: () -> Unit,
     onManage: () -> Unit,
@@ -318,7 +324,8 @@ private fun MembershipActions(
                     shape = shape, border = outline, colors = outlineColors,
                 ) { ActionLabel(Icons.Outlined.PersonRemove, "Leave Club", loading) }
                 OutlinedIconButton(
-                    onClick = onNotify,
+                    onClick = { if (notificationsEnabled) onNotify() },
+                    enabled = notificationsEnabled,
                     modifier = buttonModifier.width(42.dp),
                     shape = shape, border = outline,
                     colors = IconButtonDefaults.outlinedIconButtonColors(containerColor = OrangeSoft.copy(alpha = 0.5f)),
@@ -333,7 +340,8 @@ private fun MembershipActions(
                     colors = ButtonDefaults.buttonColors(containerColor = Orange),
                 ) { ActionLabel(Icons.Outlined.Settings, "Manage Club", false) }
                 OutlinedIconButton(
-                    onClick = onNotify,
+                    onClick = { if (notificationsEnabled) onNotify() },
+                    enabled = notificationsEnabled,
                     modifier = buttonModifier.width(42.dp),
                     shape = shape, border = outline,
                     colors = IconButtonDefaults.outlinedIconButtonColors(containerColor = OrangeSoft.copy(alpha = 0.5f)),
