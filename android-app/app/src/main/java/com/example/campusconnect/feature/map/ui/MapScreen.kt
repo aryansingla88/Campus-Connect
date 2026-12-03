@@ -74,6 +74,7 @@ import androidx.compose.ui.geometry.Offset
 import com.example.campusconnect.core.location.TrackingMode
 import com.example.campusconnect.core.location.model.LocationStatus
 import com.example.campusconnect.core.session.AppRole
+import com.example.campusconnect.core.session.AppAccessPolicy
 import com.example.campusconnect.core.session.SessionManager
 
 internal val OrangePrimary = Color(0xFFFF6F00)
@@ -574,8 +575,11 @@ fun MapScreen(
 
                 ModeBar(
                     selectedMode = uiState.mode,
+                    shopEnabled = AppAccessPolicy.canUseShopMode(accountRole),
                     onModeSelected = { mode ->
-                        if (mode != uiState.mode && !cloudTransition.isRunning) {
+                        if ((mode != MapMode.SHOP || AppAccessPolicy.canUseShopMode(accountRole)) &&
+                            mode != uiState.mode && !cloudTransition.isRunning
+                        ) {
                             coroutineScope.launch {
                                 cloudTransition.run {
                                     viewModel.selectMode(mode)

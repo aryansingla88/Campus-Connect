@@ -34,6 +34,10 @@ import androidx.compose.ui.unit.sp
 
 import com.example.campusconnect.core.ui.theme.*
 import com.example.campusconnect.core.components.AppAvatar
+import com.example.campusconnect.core.session.SessionManager
+import com.example.campusconnect.core.session.AppAccessPolicy
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 
 @Composable
 fun FeedTopBar(
@@ -47,6 +51,8 @@ fun FeedTopBar(
     currentUserAvatarUrl: String? = null,
     onCurrentUserClick: () -> Unit = {}
 ) {
+    val accountRole by SessionManager.accountRole.collectAsState()
+    val notificationsEnabled = AppAccessPolicy.canUseNotifications(accountRole)
     Column(modifier = Modifier.fillMaxWidth()) {
         if (showBrand) {
             Row(
@@ -102,11 +108,11 @@ fun FeedTopBar(
                     shadowElevation = 4.dp
                 ) {
                     Box {
-                        IconButton(onClick = onNotificationsClick) {
+                        IconButton(onClick = onNotificationsClick, enabled = notificationsEnabled) {
                             Icon(
                                 imageVector = Icons.Outlined.NotificationsNone,
                                 contentDescription = "Notifications",
-                                tint = LabelColor
+                                tint = if (notificationsEnabled) LabelColor else LabelColor.copy(alpha = 0.35f)
                             )
                         }
                         Box(

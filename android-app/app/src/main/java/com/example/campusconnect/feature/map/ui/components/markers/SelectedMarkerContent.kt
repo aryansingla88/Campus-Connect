@@ -13,6 +13,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import com.example.campusconnect.core.session.SessionManager
+import com.example.campusconnect.core.session.AppAccessPolicy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -36,6 +40,8 @@ internal fun SelectedMarkerContent(
     onAddFriendClick: (Int) -> Unit,
     onUserProfileClick: (Int) -> Unit = {}
 ) {
+    val accountRole by SessionManager.accountRole.collectAsState()
+    val navigateEnabled = AppAccessPolicy.canNavigateFromPreview(accountRole)
     AnimatedVisibility(
         visible = selectedMarker != null && selectedMarker.type != MarkerType.EVENT,
         enter = markerCardEnter(),
@@ -93,6 +99,7 @@ internal fun SelectedMarkerContent(
                                 modifier = Modifier.padding(16.dp),
                                 title = marker.label,
                                 type = marker.type.name,
+                                navigateEnabled = navigateEnabled,
                                 onClose = {
                                     onDismiss()
                                 }
@@ -133,6 +140,7 @@ private fun MarkerPreviewCard(
     modifier: Modifier = Modifier,
     title: String,
     type: String,
+    navigateEnabled: Boolean,
     onClose: () -> Unit
 ) {
     Card(
@@ -175,6 +183,7 @@ private fun MarkerPreviewCard(
 
                 OutlinedButton(
                     onClick = {},
+                    enabled = navigateEnabled,
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = OrangePrimary
                     )

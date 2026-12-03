@@ -31,7 +31,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.LocationOn
@@ -47,8 +46,11 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import com.example.campusconnect.core.session.SessionManager
+import com.example.campusconnect.core.session.AppAccessPolicy
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -107,6 +109,8 @@ fun EventMarkerDialog(
     onNearbyEventClick: (MapEventInfo) -> Unit = {}
 ) {
 
+    val accountRole by SessionManager.accountRole.collectAsState()
+    val navigateEnabled = AppAccessPolicy.canNavigateFromPreview(accountRole)
     val sheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = false
     )
@@ -151,6 +155,7 @@ fun EventMarkerDialog(
             isExpanded = isExpanded,
             onDismiss = onDismiss,
             onNavigateClick = onNavigateClick,
+            navigateEnabled = navigateEnabled,
             onDiscussionClick = onDiscussionClick,
             onRegisterClick = onRegisterClick,
             onNotifyClick = onNotifyClick,
@@ -236,6 +241,7 @@ private fun EventQuickPreviewContent(
     isExpanded: Boolean,
     onDismiss: () -> Unit,
     onNavigateClick: () -> Unit,
+    navigateEnabled: Boolean = true,
     onDiscussionClick: () -> Unit,
     onRegisterClick: () -> Unit,
     onNotifyClick: () -> Unit,
@@ -501,6 +507,7 @@ private fun EventQuickPreviewContent(
          */
         NavigateIconButton(
             onClick = onNavigateClick,
+            enabled = navigateEnabled,
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(end = 10.dp)
@@ -517,19 +524,16 @@ private fun EventQuickPreviewContent(
 @Composable
 private fun NavigateIconButton(
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
 
     Box(
         modifier = modifier
             .size(36.dp)
             .clip(CircleShape)
-            .background(
-                OrangePrimary
-            )
-            .clickable(
-                onClick = onClick
-            ),
+            .background(if (enabled) OrangePrimary else OrangePrimary.copy(alpha = 0.35f))
+            .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
 
@@ -541,38 +545,6 @@ private fun NavigateIconButton(
         )
     }
 }
-
-@Composable
-private fun DiscussionButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier
-            .height(48.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color.White)
-            .border(1.dp, BorderOrange, RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = Icons.Default.ChatBubbleOutline,
-            contentDescription = null,
-            tint = OrangePrimary,
-            modifier = Modifier.size(18.dp)
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = "Discussion",
-            color = OrangePrimary,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold
-        )
-    }
-}
-
 
 // ============================================================================
 // EVENT TAG
@@ -814,4 +786,3 @@ private fun StatCard(
 // ============================================================================
 // DATE FORMAT
 // ============================================================================
-

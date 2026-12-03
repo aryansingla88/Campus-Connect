@@ -29,6 +29,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.campusconnect.feature.map.model.MapPoiInfo
 import kotlinx.coroutines.launch
+import com.example.campusconnect.core.session.SessionManager
+import com.example.campusconnect.core.session.AppAccessPolicy
+import androidx.compose.runtime.collectAsState
 
 private val OrangePrimary = Color(0xFFFF5F00)
 private val ChipBackground = Color(0xFFFFE3D1)
@@ -46,6 +49,8 @@ fun PoiMarkerDialog(
     onNavigateClick: () -> Unit = {},
     onCloseClick: () -> Unit = {}
 ) {
+    val accountRole by SessionManager.accountRole.collectAsState()
+    val navigateEnabled = AppAccessPolicy.canNavigateFromPreview(accountRole)
     val density = androidx.compose.ui.platform.LocalDensity.current
     val scope = rememberCoroutineScope()
     val offsetY = remember { Animatable(0f) }
@@ -137,7 +142,8 @@ fun PoiMarkerDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp),
-                    onClick = onNavigateClick
+                    onClick = onNavigateClick,
+                    enabled = navigateEnabled
                 )
             }
         }
@@ -225,7 +231,8 @@ private fun PoiDescription(
 @Composable
 private fun NavigateButton(
     modifier: Modifier = Modifier,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    enabled: Boolean = true
 ) {
     Box(
         modifier = modifier
@@ -234,8 +241,8 @@ private fun NavigateButton(
                 shape = RoundedCornerShape(50)
             )
             .clip(RoundedCornerShape(50))
-            .background(OrangePrimary)
-            .clickable { onClick() },
+            .background(if (enabled) OrangePrimary else OrangePrimary.copy(alpha = 0.35f))
+            .clickable(enabled = enabled) { onClick() },
         contentAlignment = Alignment.Center
     ) {
         Row(

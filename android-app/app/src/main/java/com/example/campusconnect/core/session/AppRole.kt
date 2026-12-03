@@ -18,6 +18,11 @@ enum class AppRole {
 }
 
 object AppAccessPolicy {
+    /** Temporary DEV-only feature locks. Remove these rules when the features ship. */
+    fun canUseNotifications(role: AppRole?): Boolean = role != null && role != AppRole.STUDENT
+    fun canNavigateFromPreview(role: AppRole?): Boolean = role != null && role != AppRole.STUDENT
+    fun canUseShopMode(role: AppRole?): Boolean = role != null && role != AppRole.STUDENT
+
     fun startRoute(role: AppRole): String =
         if (role == AppRole.DEV) "test2" else "map"
 

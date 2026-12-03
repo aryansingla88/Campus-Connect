@@ -29,7 +29,8 @@ import com.example.campusconnect.feature.map.model.MapMode
 internal fun ModeBar(
     selectedMode: MapMode,
     onModeSelected: (MapMode) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    shopEnabled: Boolean = true
 ) {
     Surface(
         modifier = modifier
@@ -88,8 +89,9 @@ internal fun ModeBar(
                     label = "Shop",
                     selected = selectedMode == MapMode.SHOP,
                     onClick = {
-                        onModeSelected(MapMode.SHOP)
+                        if (shopEnabled) onModeSelected(MapMode.SHOP)
                     },
+                    enabled = shopEnabled,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -103,7 +105,8 @@ internal fun ModeBarItem(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     Box(
         modifier = modifier
@@ -113,7 +116,7 @@ internal fun ModeBarItem(
             .background(
                 if (selected) OrangeLight else Color.Transparent
             )
-            .clickable {
+            .clickable(enabled = enabled) {
                 onClick()
             },
         contentAlignment = Alignment.Center
@@ -126,13 +129,13 @@ internal fun ModeBarItem(
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = if (selected) OrangePrimary else TextDark,
+                tint = if (!enabled) TextDark.copy(alpha = 0.35f) else if (selected) OrangePrimary else TextDark,
                 modifier = Modifier.size(20.dp)
             )
 
             Text(
                 text = label,
-                color = if (selected) OrangePrimary else TextDark,
+                color = if (!enabled) TextDark.copy(alpha = 0.35f) else if (selected) OrangePrimary else TextDark,
                 fontSize = 12.sp,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1,
