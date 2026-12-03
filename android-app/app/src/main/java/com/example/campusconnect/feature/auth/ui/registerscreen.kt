@@ -109,9 +109,12 @@ private fun registerFieldColors() = OutlinedTextFieldDefaults.colors(
     unfocusedBorderColor = Color.Transparent,
     focusedTextColor = Color.Black,
     unfocusedTextColor = Color.Black,
-    disabledContainerColor = Color(0xFFF5F6FA),
-    disabledBorderColor = Color.Transparent,
-    disabledTextColor = Color.Black
+    disabledContainerColor = Color(0xFFECEFF3),
+    disabledBorderColor = Color(0xFFD8DDE4),
+    disabledTextColor = Color(0xFF9AA1AA),
+    disabledPlaceholderColor = Color(0xFFAAB1BA),
+    disabledLeadingIconColor = Color(0xFFADB4BD),
+    disabledTrailingIconColor = Color(0xFFADB4BD)
 )
 
 @Composable
@@ -132,6 +135,7 @@ fun RegisterScreen(
     val emailVerified by
     viewModel.emailVerified
         .collectAsState()
+    val isStudentAccount by viewModel.isStudentAccount.collectAsState()
     val password by viewModel.password.collectAsState()
     val confirmPassword by viewModel.confirmPassword.collectAsState()
 
@@ -260,93 +264,105 @@ fun RegisterScreen(
                     Spacer(modifier = Modifier.height(24.dp))
 
                     //RegisterTextField is a user defined function defined below
-                    RegisterTextField(
-                        value = username,
-                        placeholder = "Username",
-                        //onUsernameChange function has been defined inside the viewmodel class
-                        onValueChange = viewModel::onUsernameChange
-                    )
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    RollNumberField(
-                        value = rollNumber,
-                        onValueChange = viewModel::onRollNumberChange
-                    )
+                    // Institutional identity is the first step.
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = rollNumber,
+                            onValueChange = viewModel::onRollNumberChange,
+                            placeholder = { Text("Email (Roll No.)", color = Color.Gray) },
+                            leadingIcon = {
+                                Icon(Icons.Default.Person, contentDescription = null, tint = Color.Gray)
+                            },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                            shape = registerFieldShape,
+                            colors = registerFieldColors(),
+                            modifier = Modifier.weight(1f),
+                            enabled = !emailVerified
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("@nitkkr.ac.in", color = Color(0xFF616161), fontSize = 12.sp)
+                    }
 
                     Spacer(modifier = Modifier.height(10.dp))
+
                     if (!emailVerified) {
-
+                        // Original Verify Email interaction: tapping with an empty
+                        // institutional email shakes the label instead of doing nothing.
                         Text(
-
                             text = "Verify Email",
-
                             color = Color(0xFFFF7A3D),
-
                             fontSize = 12.sp,
-
                             modifier = Modifier
+                                .align(Alignment.CenterHorizontally)
                                 .graphicsLayer {
-
                                     translationX = shakeOffset.value
                                 }
                                 .clickable {
                                     Log.d("GOOGLE_FLOW", "Verify Email clicked")
                                     if (rollNumber.isBlank()) {
-
                                         scope.launch {
-
                                             repeat(4) {
-
-                                                shakeOffset.animateTo(
-                                                    20f,
-                                                    tween(40)
-                                                )
-
-                                                shakeOffset.animateTo(
-                                                    -20f,
-                                                    tween(40)
-                                                )
+                                                shakeOffset.animateTo(20f, tween(40))
+                                                shakeOffset.animateTo(-20f, tween(40))
                                             }
-
-                                            shakeOffset.animateTo(
-                                                0f,
-                                                tween(40)
-                                            )
+                                            shakeOffset.animateTo(0f, tween(40))
                                         }
-
                                         return@clickable
                                     }
-                                    Log.d("GOOGLE_FLOW", "2. Roll number valid, calling ViewModel")
+                                    Log.d("GOOGLE_FLOW", "2. Institutional email entered, calling ViewModel")
                                     viewModel.verifyGoogleEmail(context)
                                 }
                                 .padding(top = 6.dp)
                         )
-
-                    }
-                    if (emailVerified) {
-
-                        Spacer(modifier = Modifier.height(6.dp))
-
+                    } else {
                         Text(
-
-                            text = "✓ Email Verified",
-
-                            color = Color(0xFF2E7D32)
+                            text = "✓ $rollNumber@nitkkr.ac.in verified",
+                            color = Color(0xFF2E7D32),
+                            fontSize = 13.sp,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            text = if (isStudentAccount == true) "Student account" else "Teacher account",
+                            color = Color(0xFF616161),
+                            fontSize = 12.sp,
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
                         )
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    //RegisterPasswordField is a user defined function defined below
+
+                    Spacer(modifier = Modifier.height(22.dp))
+
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(1.dp)
+                            .background(Color(0xFFE0E0E0))
+                    )
+                    Text(
+                        text = if (emailVerified) "Account Details" else "Account Details  ·  Verify email to unlock",
+                        color = if (emailVerified) Color(0xFF333333) else Color(0xFF9AA1AA),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
+                    )
+
+                    RegisterTextField(
+                        value = username,
+                        placeholder = "Username",
+                        onValueChange = viewModel::onUsernameChange,
+                        enabled = emailVerified
+                    )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
                     RegisterPasswordField(
                         value = password,
                         placeholder = "Password",
                         passwordVisible = passwordVisible,
-
-                        onVisibilityChange = {
-                            passwordVisible = !passwordVisible
-                        },
-
-                        onValueChange = viewModel::onPasswordChange
+                        onVisibilityChange = { passwordVisible = !passwordVisible },
+                        onValueChange = viewModel::onPasswordChange,
+                        enabled = emailVerified
                     )
 
                     Spacer(modifier = Modifier.height(14.dp))
@@ -355,86 +371,63 @@ fun RegisterScreen(
                         value = confirmPassword,
                         placeholder = "Confirm Password",
                         passwordVisible = confirmPasswordVisible,
-
-                        onVisibilityChange = {
-                            confirmPasswordVisible =
-                                !confirmPasswordVisible
-                        },
-
-                        onValueChange = viewModel::onConfirmPasswordChange
+                        onVisibilityChange = { confirmPasswordVisible = !confirmPasswordVisible },
+                        onValueChange = viewModel::onConfirmPasswordChange,
+                        enabled = emailVerified
                     )
 
-                    Spacer(modifier = Modifier.height(20.dp))
+                    if (isStudentAccount != false) {
+                        Spacer(modifier = Modifier.height(20.dp))
 
-                    RegisterTextField(
-                        value = realName,
-                        placeholder = "Real Name",
-                        onValueChange = viewModel::onRealNameChange
-                    )
+                        RegisterTextField(
+                            value = realName,
+                            placeholder = "Real Name",
+                            onValueChange = viewModel::onRealNameChange,
+                            enabled = emailVerified
+                        )
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
 
-                    DropdownField(
-                        value =
-                            selectedCourse?.programName
-                                ?: selectedCourse?.degree
-                                ?: "",
-
-                        placeholder = "Select Course",
-
-                        options =
-                            courses.map { course ->
-                                course.programName
-                                    ?: course.degree
+                        DropdownField(
+                            value = selectedCourse?.programName ?: selectedCourse?.degree ?: "",
+                            placeholder = "Select Course",
+                            options = courses.map { it.programName ?: it.degree },
+                            onSelected = { selectedName ->
+                                courses.firstOrNull {
+                                    (it.programName ?: it.degree) == selectedName
+                                }?.let(viewModel::onCourseChange)
                             },
+                            enabled = emailVerified
+                        )
 
-                        onSelected = { selectedName ->
+                        Spacer(modifier = Modifier.height(14.dp))
 
-                            courses
-                                .firstOrNull { course ->
-                                    (course.programName
-                                        ?: course.degree) == selectedName
-                                }
-                                ?.let { course ->
-                                    viewModel.onCourseChange(course)
-                                }
-                        }
-                    )
+                        DropdownField(
+                            value = admissionYear,
+                            placeholder = "Select Admission Year",
+                            options = listOf("2026", "2025", "2024", "2023"),
+                            onSelected = viewModel::onAdmissionYearChange,
+                            enabled = emailVerified
+                        )
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
 
-                    DropdownField(
-                        value = admissionYear,
-                        placeholder = "Select Admission Year",
-                        options = listOf(
-                            "2026",
-                            "2025",
-                            "2024",
-                            "2023"
-                        ),
-                        onSelected = viewModel::onAdmissionYearChange
-                    )
-                    Spacer(modifier = Modifier.height(14.dp))
+                        DropdownField(
+                            value = gender,
+                            placeholder = "Select Gender",
+                            options = listOf("Male", "Female", "Others"),
+                            onSelected = viewModel::onGenderChange,
+                            enabled = emailVerified
+                        )
 
-                    DropdownField(
-                        value = gender,
-                        placeholder = "Select Gender",
+                        Spacer(modifier = Modifier.height(14.dp))
 
-                        options = listOf(
-                            "Male",
-                            "Female",
-                            "Others"
-                        ),
-
-                        onSelected = viewModel::onGenderChange
-                    )
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    DobField(
-                        value = dob,
-                        onDateSelected = viewModel::onDobChange
-                    )
+                        DobField(
+                            value = dob,
+                            onDateSelected = viewModel::onDobChange,
+                            enabled = emailVerified
+                        )
+                    }
 
                     Spacer(modifier = Modifier.height(24.dp))
 
@@ -442,6 +435,7 @@ fun RegisterScreen(
                         onClick = {
                             viewModel.register()
                         },
+                        enabled = emailVerified,
 
                         modifier = Modifier
                             .fillMaxWidth()
@@ -497,7 +491,8 @@ fun RegisterTextField(
     // parameterName : parameterType
     value: String,
     placeholder: String,
-    onValueChange: (String) -> Unit
+    onValueChange: (String) -> Unit,
+    enabled: Boolean = true
 ) {
 
     OutlinedTextField(
@@ -508,11 +503,12 @@ fun RegisterTextField(
         placeholder = {
             Text(
                 text = placeholder,
-                color = Color.Gray
+                color = if (enabled) Color.Gray else Color(0xFFAAB1BA)
             )
         },
 
         singleLine = true,
+        enabled = enabled,
 
         shape = registerFieldShape,
 
@@ -535,7 +531,8 @@ fun RegisterPasswordField(
 
     onVisibilityChange: () -> Unit,
 
-    onValueChange: (String) -> Unit
+    onValueChange: (String) -> Unit,
+    enabled: Boolean = true
 ) {
 
     OutlinedTextField(
@@ -546,7 +543,7 @@ fun RegisterPasswordField(
         placeholder = {
             Text(
                 text = placeholder,
-                color = Color.Gray
+                color = if (enabled) Color.Gray else Color(0xFFAAB1BA)
             )
         },
 
@@ -554,11 +551,12 @@ fun RegisterPasswordField(
             Icon(
                 imageVector = Icons.Default.Lock,
                 contentDescription = null,
-                tint = Color.Gray
+                tint = if (enabled) Color.Gray else Color(0xFFADB4BD)
             )
         },
 
         singleLine = true,
+        enabled = enabled,
 
         visualTransformation =
 
@@ -570,6 +568,7 @@ fun RegisterPasswordField(
         trailingIcon = {
 
             IconButton(
+                enabled = enabled,
                 onClick = onVisibilityChange
             ) {
 
@@ -584,7 +583,7 @@ fun RegisterPasswordField(
                     contentDescription =
                         "Password Visibility",
 
-                    tint = Color.Gray
+                    tint = if (enabled) Color.Gray else Color(0xFFADB4BD)
                 )
             }
         },
@@ -660,7 +659,8 @@ fun DropdownField(
 
     options: List<String>,
 
-    onSelected: (String) -> Unit
+    onSelected: (String) -> Unit,
+    enabled: Boolean = true
 ) {
 
     var expanded by remember {
@@ -672,7 +672,7 @@ fun DropdownField(
         expanded = expanded,
 
         onExpandedChange = {
-            expanded = !expanded
+            if (enabled) expanded = !expanded
         }
 
     ) {
@@ -684,14 +684,19 @@ fun DropdownField(
             onValueChange = {},
 
             readOnly = true,
+            enabled = enabled,
 
             placeholder = {
-                Text(placeholder, color = Color.Gray)
+                Text(
+                    placeholder,
+                    color = if (enabled) Color.Gray else Color(0xFFAAB1BA)
+                )
             },
 
             trailingIcon = {
-                ExposedDropdownMenuDefaults
-                    .TrailingIcon(expanded)
+                if (enabled) {
+                    ExposedDropdownMenuDefaults.TrailingIcon(expanded)
+                }
             },
 
             shape = registerFieldShape,
@@ -737,7 +742,8 @@ fun DobField(
 
     value: String,
 
-    onDateSelected: (String) -> Unit
+    onDateSelected: (String) -> Unit,
+    enabled: Boolean = true
 ) {
 
     val context = LocalContext.current
@@ -766,7 +772,7 @@ fun DobField(
         modifier = Modifier
             .fillMaxWidth()
 
-            .clickable {
+            .clickable(enabled = enabled) {
 
                 DatePickerDialog(
 
@@ -801,17 +807,20 @@ fun DobField(
 
             readOnly = true,
 
-            enabled = false,
+            enabled = enabled,
 
             placeholder = {
-                Text("Select DOB", color = Color.Gray)
+                Text(
+                    "Select DOB",
+                    color = if (enabled) Color.Gray else Color(0xFFAAB1BA)
+                )
             },
 
             leadingIcon = {
                 Icon(
                     imageVector = Icons.Default.CalendarMonth,
                     contentDescription = null,
-                    tint = Color.Gray
+                    tint = if (enabled) Color.Gray else Color(0xFFADB4BD)
                 )
             },
 

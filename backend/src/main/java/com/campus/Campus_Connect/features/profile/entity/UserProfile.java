@@ -37,10 +37,10 @@ public class UserProfile {
     @Column(name = "avatar_url")
     private String avatarUrl;
 
-    @Column(name = "course_id")
+    @Column(name = "course_id", nullable = true)
     private Integer courseId;
 
-    @Column(name = "admission_year")
+    @Column(name = "admission_year", nullable = true)
     private Integer admissionYear;
 
     @Column(name = "roll_number")

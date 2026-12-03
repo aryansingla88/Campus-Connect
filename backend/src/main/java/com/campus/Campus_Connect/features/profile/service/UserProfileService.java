@@ -221,11 +221,14 @@ public class UserProfileService {
                 .avatarUrl(profile.getAvatarUrl())
                 .courseId(profile.getCourseId())
                 .admissionYear(profile.getAdmissionYear())
-                .academicStatus(courseRepository.findById(profile.getCourseId())
-                        .map(course -> AcademicStatusCalculator.currentStatus(
-                                profile.getAdmissionYear(), course.getDurationYears(), java.time.Clock.systemDefaultZone()))
-                        .map(com.campus.Campus_Connect.common.academic.AcademicStatus::apiValue)
-                        .orElse(null))
+                .academicStatus(profile.getCourseId() == null
+                        ? null
+                        : courseRepository.findById(profile.getCourseId())
+                                .map(course -> AcademicStatusCalculator.currentStatus(
+                                        profile.getAdmissionYear(), course.getDurationYears(),
+                                        java.time.Clock.systemDefaultZone()))
+                                .map(com.campus.Campus_Connect.common.academic.AcademicStatus::apiValue)
+                                .orElse(null))
                 // Hostel was always visible on profiles; expose its canonical ID so clients
                 // can resolve the display label from metadata without a legacy string.
                 .hostelId(profile.getHostelMetadata() != null

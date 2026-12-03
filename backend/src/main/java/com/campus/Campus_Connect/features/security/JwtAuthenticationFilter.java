@@ -63,10 +63,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             }
 
             Integer userId = jwtService.extractUserId(token);
+            String tokenRole = jwtService.extractRole(token);
 
             User user = userRepository.findById(userId).orElse(null);
 
-            if (user == null || Boolean.TRUE.equals(user.getIsBanned())) {
+            // The DB remains authoritative: a role change invalidates older tokens.
+            if (user == null || Boolean.TRUE.equals(user.getIsBanned())
+                    || user.getRole() == null || !user.getRole().name().equals(tokenRole)) {
                 log.debug("JWT authentication rejected for {} {}: user missing or banned",
                         request.getMethod(), request.getServletPath());
                 filterChain.doFilter(request, response);
@@ -79,7 +82,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                             null,
                             java.util.List.of(
                                     new org.springframework.security.core.authority.SimpleGrantedAuthority(
-                                            "ROLE_" + user.getRole().name())
+                                            "ROLE_" + tokenRole)
                             )
                     );
 

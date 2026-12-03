@@ -216,17 +216,22 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleDataIntegrityViolation(
             DataIntegrityViolationException ex
     ) {
+        String cause = ex.getMostSpecificCause() == null
+                ? ""
+                : String.valueOf(ex.getMostSpecificCause().getMessage()).toLowerCase();
 
-        ex.printStackTrace();
+        String message;
+        if (cause.contains("users_username_key")
+                || cause.contains("users_email_key")
+                || cause.contains("user_profile_roll_number_key")) {
+            message = "Username, email or roll number is already registered.";
+        } else {
+            // Do not expose SQL, table names or database constraint details.
+            message = "The request conflicts with an existing record.";
+        }
 
-        return ResponseEntity
-                .status(HttpStatus.CONFLICT)
-                .body(
-                        ApiResponse.failure(
-                                "Database integrity error: " +
-                                        ex.getMostSpecificCause().getMessage()
-                        )
-                );
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ApiResponse.failure(message));
     }
 
     /*

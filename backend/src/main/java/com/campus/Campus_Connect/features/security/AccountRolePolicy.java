@@ -5,11 +5,16 @@ import org.springframework.security.core.GrantedAuthority;
 
 import java.util.Collection;
 
-/** Central HTTP-scope policy for account roles. Resource ownership remains enforced by services. */
+/**
+ * Central HTTP-scope policy for account roles. Resource ownership and feature-specific
+ * authorization remain enforced by their respective services.
+ */
 public final class AccountRolePolicy {
     private AccountRolePolicy() {}
 
     public static User.Role roleFromAuthorities(Collection<? extends GrantedAuthority> authorities) {
+        if (authorities == null) return null;
+
         return authorities.stream()
                 .map(GrantedAuthority::getAuthority)
                 .filter(authority -> authority != null && authority.startsWith("ROLE_"))
@@ -27,6 +32,8 @@ public final class AccountRolePolicy {
     }
 
     public static boolean isPublic(String method, String path) {
+        if (method == null || path == null) return false;
+
         if ("GET".equals(method)) {
             return path.equals("/metadata/courses")
                     || path.startsWith("/metadata/courses/")
@@ -56,44 +63,45 @@ public final class AccountRolePolicy {
         return true;
     }
 
+    /**
+     * Returns whether an authenticated account role may invoke the given HTTP endpoint.
+     * Public endpoints are handled before authentication by SecurityConfig.
+     */
     public static boolean canAccess(User.Role role, String method, String path) {
         if (isPublic(method, path)) return true;
-        if (role == null) return false;
-        if (role == User.Role.STUDENT || role == User.Role.CLUB_ADMIN || role == User.Role.DEV) {
-            return true;
+        if (role == null || method == null || path == null) return false;
+
+        // The normal student application API surface is also the DEV API surface.
+        if (role == User.Role.STUDENT || role == User.Role.DEV) return true;
+
+        if (role == User.Role.TEACHER) {
+            return canTeacherAccess(method, path);
         }
 
-        if (role == User.Role.TEACHER || role == User.Role.CAMPUS_CONNECT) {
-            if ("POST".equals(method) && "/auth/change-password".equals(path)) return true;
-            if ("GET".equals(method) && (path.equals("/map") || path.startsWith("/map/"))) return true;
-            if (role == User.Role.TEACHER && "PATCH".equals(method) &&
-                    path.equals("/map/presence/me")) return true;
-            if (isStudentRegistrationPath(path)) return false;
-            if (isEventRead(method, path)) return true;
-            return role == User.Role.CAMPUS_CONNECT && isPlatformEventWrite(method, path);
-        }
-        // Legacy account ADMIN/MODERATOR values are deliberately denied pending review.
+        // AUTHORITY, TESTER and CAMPUS_CONNECT remain deny-by-default until defined.
+        // Legacy ADMIN/MODERATOR values are also deliberately denied.
         return false;
     }
 
-    private static boolean isStudentRegistrationPath(String path) {
-        return path.equals("/events/registrations") || path.startsWith("/events/registrations/") ||
-                path.equals("/events/teams") || path.startsWith("/events/teams/") ||
-                path.equals("/events/team-requests") || path.startsWith("/events/team-requests/") ||
-                path.matches("/events/\\d+/registration(?:/.*)?");
-    }
+    private static boolean canTeacherAccess(String method, String path) {
+        // Session identity is needed by the client to restore the authenticated session.
+        if ("GET".equals(method) && path.equals("/auth/me")) return true;
 
-    private static boolean isEventRead(String method, String path) {
-        if (!"GET".equals(method)) return false;
-        if (path.equals("/event-categories") || path.startsWith("/event-categories/")) return true;
-        return path.equals("/events") || path.equals("/events/mine") ||
-                path.equals("/events/mine/available-for-post") ||
-                path.equals("/events/shared");
-    }
+        // Existing Settings functionality: password and user preference controls.
+        if ("POST".equals(method) && path.equals("/auth/change-password")) return true;
+        if (("GET".equals(method) || "PATCH".equals(method)) &&
+                path.equals("/settings/preferences")) return true;
 
-    private static boolean isPlatformEventWrite(String method, String path) {
-        return ("POST".equals(method) && path.equals("/events")) ||
-                (("PATCH".equals(method) || "DELETE".equals(method)) &&
-                        path.matches("/events/\\d+"));
+        // Location Visibility loads only the current user's club memberships.
+        if ("GET".equals(method) && path.equals("/clubs/users/me")) return true;
+
+        // Home map: teachers can load POIs and open a POI's details only.
+        if ("GET".equals(method) &&
+                (path.equals("/map/poi") || path.matches("/map/poi/\\d+"))) return true;
+
+        // No /users/** access: profile reads/edits and social/user APIs are excluded.
+        // No /map/presence/** access: teachers never publish or read user markers.
+        // No event, post, club, registration, navigation or test endpoints.
+        return false;
     }
 }

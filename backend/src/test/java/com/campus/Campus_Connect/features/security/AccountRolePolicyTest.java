@@ -27,37 +27,50 @@ class AccountRolePolicyTest {
     }
 
     @Test
-    void teacherCanReadMapAndEventsButCannotAccessStudentFeatures() {
+    void teacherCanUseOnlyHomePoiAndExistingSettingsApis() {
+        assertTrue(AccountRolePolicy.canAccess(User.Role.TEACHER, "GET", "/auth/me"));
+        assertTrue(AccountRolePolicy.canAccess(User.Role.TEACHER, "POST", "/auth/change-password"));
         assertTrue(AccountRolePolicy.canAccess(User.Role.TEACHER, "GET", "/map/poi"));
-        assertTrue(AccountRolePolicy.canAccess(User.Role.TEACHER, "GET", "/events/mine"));
+        assertTrue(AccountRolePolicy.canAccess(User.Role.TEACHER, "GET", "/map/poi/12"));
         assertTrue(AccountRolePolicy.canAccess(
-                User.Role.TEACHER, "GET", "/events/mine/available-for-post"
+                User.Role.TEACHER, "GET", "/settings/preferences"
         ));
-        assertFalse(AccountRolePolicy.canAccess(User.Role.TEACHER, "GET", "/events/22"));
-        assertTrue(AccountRolePolicy.canAccess(User.Role.TEACHER, "GET", "/event-categories"));
-        assertTrue(AccountRolePolicy.canAccess(User.Role.TEACHER, "PATCH", "/map/presence/me"));
-        assertFalse(AccountRolePolicy.canAccess(User.Role.TEACHER, "GET", "/auth/me"));
+        assertTrue(AccountRolePolicy.canAccess(
+                User.Role.TEACHER, "PATCH", "/settings/preferences"
+        ));
+        assertTrue(AccountRolePolicy.canAccess(
+                User.Role.TEACHER, "GET", "/clubs/users/me"
+        ));
+
+        // Profile access/editing, user presence, and all other feature APIs are denied.
+        assertFalse(AccountRolePolicy.canAccess(User.Role.TEACHER, "GET", "/users/me"));
+        assertFalse(AccountRolePolicy.canAccess(User.Role.TEACHER, "PATCH", "/users/me"));
+        assertFalse(AccountRolePolicy.canAccess(User.Role.TEACHER, "PATCH", "/map/presence/me"));
+        assertFalse(AccountRolePolicy.canAccess(User.Role.TEACHER, "GET", "/map/presence"));
+        assertFalse(AccountRolePolicy.canAccess(User.Role.TEACHER, "GET", "/map/events"));
+        assertFalse(AccountRolePolicy.canAccess(User.Role.TEACHER, "GET", "/events"));
         assertFalse(AccountRolePolicy.canAccess(User.Role.TEACHER, "GET", "/posts"));
-        assertFalse(AccountRolePolicy.canAccess(User.Role.TEACHER, "POST", "/events"));
-        assertFalse(AccountRolePolicy.canAccess(User.Role.TEACHER, "GET", "/events/22/registration"));
-        assertFalse(AccountRolePolicy.canAccess(User.Role.TEACHER, "GET", "/events/registrations"));
+        assertFalse(AccountRolePolicy.canAccess(User.Role.TEACHER, "GET", "/users/search"));
+        assertFalse(AccountRolePolicy.canAccess(User.Role.TEACHER, "GET", "/clubs"));
+        assertFalse(AccountRolePolicy.canAccess(User.Role.TEACHER, "GET", "/clubs/users/42"));
+        assertFalse(AccountRolePolicy.canAccess(User.Role.TEACHER, "POST", "/navigation/route"));
+        assertFalse(AccountRolePolicy.canAccess(User.Role.TEACHER, "POST", "/map/poi"));
+        assertFalse(AccountRolePolicy.canAccess(User.Role.TEACHER, "PATCH", "/map/poi/12"));
     }
 
     @Test
-    void platformIdentityCanPublishEventsButNotUseStudentWorkflows() {
-        assertTrue(AccountRolePolicy.canAccess(User.Role.CAMPUS_CONNECT, "GET", "/map/events"));
-        assertTrue(AccountRolePolicy.canAccess(User.Role.CAMPUS_CONNECT, "POST", "/events"));
-        assertTrue(AccountRolePolicy.canAccess(User.Role.CAMPUS_CONNECT, "PATCH", "/events/22"));
-        assertFalse(AccountRolePolicy.canAccess(User.Role.CAMPUS_CONNECT, "DELETE", "/events/22" + "/registration"));
-        assertFalse(AccountRolePolicy.canAccess(User.Role.CAMPUS_CONNECT, "GET", "/events/registrations"));
-        assertFalse(AccountRolePolicy.canAccess(User.Role.CAMPUS_CONNECT, "POST", "/posts"));
-    }
-
-    @Test
-    void studentsAndDevelopersKeepTheirFeaturesAndLegacyRolesFailClosed() {
+    void studentsAndDevelopersHaveTheSameAuthenticatedApiAccess() {
         assertTrue(AccountRolePolicy.canAccess(User.Role.STUDENT, "GET", "/posts"));
-        assertTrue(AccountRolePolicy.canAccess(User.Role.CLUB_ADMIN, "POST", "/events/77/registration"));
+        assertTrue(AccountRolePolicy.canAccess(User.Role.STUDENT, "POST", "/events/77/registration"));
         assertTrue(AccountRolePolicy.canAccess(User.Role.DEV, "GET", "/auth/me"));
+        assertTrue(AccountRolePolicy.canAccess(User.Role.DEV, "GET", "/test/diagnostics"));
+    }
+
+    @Test
+    void undefinedAndLegacyRolesFailClosed() {
+        assertFalse(AccountRolePolicy.canAccess(User.Role.AUTHORITY, "GET", "/posts"));
+        assertFalse(AccountRolePolicy.canAccess(User.Role.TESTER, "GET", "/posts"));
+        assertFalse(AccountRolePolicy.canAccess(User.Role.CAMPUS_CONNECT, "GET", "/map/poi"));
         assertFalse(AccountRolePolicy.canAccess(User.Role.ADMIN, "GET", "/posts"));
         assertFalse(AccountRolePolicy.canAccess(User.Role.MODERATOR, "GET", "/posts"));
         assertFalse(AccountRolePolicy.canAccess(null, "GET", "/events"));

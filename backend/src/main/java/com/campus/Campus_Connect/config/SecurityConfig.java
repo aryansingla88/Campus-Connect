@@ -43,7 +43,17 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(request -> AccountRolePolicy.isPublic(
                                 request.getMethod(), getApplicationPath(request))).permitAll()
-                        .anyRequest().authenticated())
+                        .anyRequest().access((authentication, context) -> {
+                            var currentAuthentication = authentication.get();
+                            var role = AccountRolePolicy.roleFromAuthorities(
+                                    currentAuthentication.getAuthorities());
+                            boolean allowed = AccountRolePolicy.canAccess(
+                                    role,
+                                    context.getRequest().getMethod(),
+                                    getApplicationPath(context.getRequest())
+                            );
+                            return new org.springframework.security.authorization.AuthorizationDecision(allowed);
+                        }))
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint((request, response, exception) ->
                                 response.sendError(HttpServletResponse.SC_UNAUTHORIZED))

@@ -1,6 +1,9 @@
 package com.campus.Campus_Connect.features.auth.service;
 
 import com.campus.Campus_Connect.common.response.ApiResponse;
+import com.campus.Campus_Connect.common.exception.BadRequestException;
+import com.campus.Campus_Connect.common.exception.ConflictException;
+import com.campus.Campus_Connect.common.exception.ServiceUnavailableException;
 import com.campus.Campus_Connect.common.security.SecurityUtils;
 import com.campus.Campus_Connect.features.auth.dto.request.LoginRequest;
 import com.campus.Campus_Connect.features.auth.dto.request.RegisterRequest;
@@ -11,6 +14,7 @@ import com.campus.Campus_Connect.features.auth.repository.UserRepository;
 import com.campus.Campus_Connect.features.profile.entity.UserProfile;
 import com.campus.Campus_Connect.features.profile.repository.UserProfileRepository;
 import com.campus.Campus_Connect.features.security.JwtService;
+import com.campus.Campus_Connect.features.security.GoogleIdTokenVerifierService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -27,9 +31,13 @@ import com.campus.Campus_Connect.features.auth.entity.PasswordResetToken;
 import com.campus.Campus_Connect.features.auth.repository.PasswordResetTokenRepository;
 
 import java.time.LocalDateTime;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+import java.util.Set;
 import java.security.SecureRandom;
 import java.security.MessageDigest;
-import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
 import java.util.Optional;
@@ -48,57 +56,144 @@ public class AuthService {
     private final EmailService emailService;
 
     private final JwtService jwtService;
+    private final GoogleIdTokenVerifierService googleIdTokenVerifierService;
 
-    //Register
+    // Registration trusts only the identity returned by Google's verified ID token.
     @Transactional
     public ApiResponse<AuthResponse> register(RegisterRequest request) {
-
-        if (userRepository.existsByUsername(request.getUsername())) {
-            return ApiResponse.failure("Username already exists.");
+        if (request == null) {
+            throw new BadRequestException("Registration details are required.");
         }
 
-        if (userRepository.existsByEmail(request.getEmail())) {
-            return ApiResponse.failure("Email already exists.");
+        final GoogleIdTokenVerifierService.VerifiedGoogleIdentity identity;
+        try {
+            identity = googleIdTokenVerifierService.verifyInstitutionalIdentity(
+                    request.getGoogleIdToken()
+            );
+        } catch (ServiceUnavailableException exception) {
+            throw exception;
+        } catch (IllegalArgumentException exception) {
+            // Never expose verifier internals or cryptographic exception details to clients.
+            throw new BadRequestException(exception.getMessage());
         }
 
-        courseRepository.findById(request.getCourseId())
-                .orElseThrow(() ->
-                        new IllegalArgumentException("Invalid or inactive course."));
+        String email = identity.email();
+        if (request.getEmail() == null ||
+                !email.equals(request.getEmail().trim().toLowerCase(Locale.ROOT))) {
+            throw new BadRequestException(
+                    "Registration email does not match the verified Google account."
+            );
+        }
 
+        String username = request.getUsername().trim();
+        if (userRepository.existsByUsername(username)) {
+            throw new ConflictException("Username already exists.");
+        }
+        if (userRepository.existsByEmail(email)) {
+            throw new ConflictException("Email already exists.");
+        }
+
+        // BCrypt uses only the first 72 bytes. Reject longer UTF-8 values instead
+        // of silently hashing a truncated password.
+        if (request.getPassword().getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new BadRequestException("Password is too long.");
+        }
+
+        boolean student = identity.isStudent();
+        if (student) {
+            validateStudentRegistration(request, identity.emailLocalPart());
+            var course = courseRepository.findById(request.getCourseId())
+                    .orElseThrow(() -> new BadRequestException(
+                            "Selected course was not found."
+                    ));
+
+            int currentYear = LocalDate.now(ZoneId.of("Asia/Kolkata")).getYear();
+            int earliestAllowedYear = currentYear - course.getDurationYears() + 1;
+            if (request.getAdmissionYear() < earliestAllowedYear ||
+                    request.getAdmissionYear() > currentYear) {
+                throw new BadRequestException(
+                        "Admission year must be within the selected course's current duration."
+                );
+            }
+        }
+
+        User.Role assignedRole = student ? User.Role.STUDENT : User.Role.TEACHER;
         String hashedPassword = passwordEncoder.encode(request.getPassword());
 
         User user = User.builder()
-                .username(request.getUsername())
-                .email(request.getEmail())
+                .username(username)
+                .email(email)
                 .passwordHash(hashedPassword)
+                .role(assignedRole)
                 .build();
 
-        user = userRepository.save(user);
+        // Flush here so a concurrent duplicate is caught by the database unique
+        // constraint. GlobalExceptionHandler converts it into HTTP 409.
+        user = userRepository.saveAndFlush(user);
 
-        UserProfile profile = UserProfile.builder()
+        UserProfile.UserProfileBuilder profileBuilder = UserProfile.builder()
                 .user(user)
-                .fullName(request.getFullName())
-                .courseId(request.getCourseId())
-                .admissionYear(request.getAdmissionYear())
-                .rollNumber(request.getRollNumber())
-                .gender(request.getGender())
-                .dob(request.getDob())
-                .build();
+                // Teacher profile full_name is NOT NULL in the current schema.
+                // Keep the explicitly agreed temporary placeholder until teacher
+                // profile onboarding collects a real name.
+                .fullName(student ? request.getFullName().trim() : "A");
 
-        userProfileRepository.save(profile);
+        if (student) {
+            profileBuilder
+                    .courseId(request.getCourseId())
+                    .admissionYear(request.getAdmissionYear())
+                    .rollNumber(identity.emailLocalPart())
+                    .gender(request.getGender())
+                    .dob(request.getDob());
+        }
 
-        String token = jwtService.generateToken(user.getId());
+        userProfileRepository.saveAndFlush(profileBuilder.build());
 
+        String token = jwtService.generateToken(user.getId(), user.getRole());
         AuthResponse response = AuthResponse.builder()
                 .token(token)
                 .role(user.getRole())
                 .build();
 
-        return ApiResponse.success(
-                response,
-                "Registration successful."
-        );
+        return ApiResponse.success(response, "Registration successful.");
+    }
 
+    private void validateStudentRegistration(
+            RegisterRequest request,
+            String verifiedRollNumber
+    ) {
+        if (request.getRollNumber() == null ||
+                !verifiedRollNumber.equals(request.getRollNumber().trim())) {
+            throw new BadRequestException(
+                    "Roll number must match the numeric part of your verified institutional email."
+            );
+        }
+
+        if (request.getCourseId() == null ||
+                request.getAdmissionYear() == null ||
+                request.getGender() == null ||
+                request.getDob() == null) {
+            throw new BadRequestException(
+                    "Course, admission year, gender and date of birth are required for student registration."
+            );
+        }
+
+        String fullName = request.getFullName() == null
+                ? ""
+                : request.getFullName().trim();
+        if (!fullName.matches("^[\\p{L}][\\p{L}\\p{M} .'-]{1,99}$")) {
+            throw new BadRequestException(
+                    "Enter a valid full name containing at least two characters."
+            );
+        }
+
+        if (!Set.of("Male", "Female", "Others").contains(request.getGender())) {
+            throw new BadRequestException("Select a supported gender.");
+        }
+
+        if (request.getDob().isAfter(LocalDate.now(ZoneId.of("Asia/Kolkata")))) {
+            throw new BadRequestException("Date of birth cannot be in the future.");
+        }
     }
 
     public ApiResponse<AuthResponse> login(LoginRequest request) {
@@ -124,7 +219,7 @@ public class AuthService {
             return ApiResponse.failure("Your account has been banned.");
         }
 
-        String token = jwtService.generateToken(foundUser.getId());
+        String token = jwtService.generateToken(foundUser.getId(), foundUser.getRole());
 
         AuthResponse response = AuthResponse.builder()
                 .token(token)

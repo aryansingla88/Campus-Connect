@@ -24,25 +24,28 @@ public class ParticipantDisplayMapper {
 
         UserProfile profile = user.getProfile();
 
-        Course course = courseRepository.findById(
-                        profile.getCourseId()
-                )
-                .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "Course not found."
-                        )
+        // Teachers do not have student course/admission details.
+        // Keep participant display generation safe when those fields are NULL.
+        Course course = profile.getCourseId() == null
+                ? null
+                : courseRepository.findById(profile.getCourseId())
+                        .orElseThrow(() -> new ResourceNotFoundException("Course not found."));
+
+        AcademicStatus academicStatus = course == null
+                ? null
+                : AcademicStatusCalculator.currentStatus(
+                        profile.getAdmissionYear(),
+                        course.getDurationYears(),
+                        java.time.Clock.systemDefaultZone()
                 );
 
-        AcademicStatus academicStatus = AcademicStatusCalculator.currentStatus(profile.getAdmissionYear(),
-                course.getDurationYears(), java.time.Clock.systemDefaultZone());
+        String subtitle = course == null
+                ? "Academic details unavailable"
+                : UserDisplayUtils.buildSubtitle(course, academicStatus);
+
         return ParticipantDisplayResponse.builder()
                 .name(profile.getFullName())
-                .subtitle(
-                        UserDisplayUtils.buildSubtitle(
-                                course,
-                                academicStatus
-                        )
-                )
+                .subtitle(subtitle)
                 .academicStatus(academicStatus == null ? null : academicStatus.apiValue())
                 .avatarUrl(profile.getAvatarUrl())
                 .build();
