@@ -35,8 +35,9 @@ public final class AccountRolePolicy {
         if (method == null || path == null) return false;
 
         if ("GET".equals(method)) {
-            return path.equals("/metadata/courses")
-                    || path.startsWith("/metadata/courses/")
+            // Keep this list explicit. New metadata routes must not become public
+            // merely because they share a URL prefix with an existing endpoint.
+            return isPublicCourseMetadataPath(path)
                     || path.equals("/metadata/hostels")
                     || isProfileUpload(path);
         }
@@ -46,6 +47,12 @@ public final class AccountRolePolicy {
                 path.equals("/auth/password-reset/request") ||
                 path.equals("/auth/password-reset/verify") ||
                 path.equals("/auth/password-reset/reset");
+    }
+
+    private static boolean isPublicCourseMetadataPath(String path) {
+        return path.equals("/metadata/courses")
+                || path.equals("/metadata/courses/details")
+                || path.matches("/metadata/courses/\\d+");
     }
 
     private static boolean isProfileUpload(String path) {
@@ -68,10 +75,17 @@ public final class AccountRolePolicy {
      * Public endpoints are handled before authentication by SecurityConfig.
      */
     public static boolean canAccess(User.Role role, String method, String path) {
-        if (isPublic(method, path)) return true;
-        if (role == null || method == null || path == null) return false;
+        if (method == null || path == null) return false;
 
-        // The normal student application API surface is also the DEV API surface.
+        // POI write endpoints are reserved for a future feature. Disable them for
+        // every account role, including DEV, until the feature is explicitly enabled.
+        if (isDisabledPoiWriteEndpoint(method, path)) return false;
+
+        if (isPublic(method, path)) return true;
+        if (role == null) return false;
+
+        // DEV is manually provisioned in the database and has the same broad
+        // authenticated API access as STUDENT, except for explicit global denies.
         if (role == User.Role.STUDENT || role == User.Role.DEV) return true;
 
         if (role == User.Role.TEACHER) {
@@ -81,6 +95,12 @@ public final class AccountRolePolicy {
         // AUTHORITY, TESTER and CAMPUS_CONNECT remain deny-by-default until defined.
         // Legacy ADMIN/MODERATOR values are also deliberately denied.
         return false;
+    }
+
+    private static boolean isDisabledPoiWriteEndpoint(String method, String path) {
+        if ("POST".equals(method) && path.equals("/map/poi")) return true;
+        return ("PATCH".equals(method) || "DELETE".equals(method))
+                && path.matches("/map/poi/\\d+");
     }
 
     private static boolean canTeacherAccess(String method, String path) {
@@ -96,6 +116,7 @@ public final class AccountRolePolicy {
         if ("GET".equals(method) && path.equals("/clubs/users/me")) return true;
 
         // Home map: teachers can load POIs and open a POI's details only.
+        // POI write operations are globally denied above for every role.
         if ("GET".equals(method) &&
                 (path.equals("/map/poi") || path.matches("/map/poi/\\d+"))) return true;
 

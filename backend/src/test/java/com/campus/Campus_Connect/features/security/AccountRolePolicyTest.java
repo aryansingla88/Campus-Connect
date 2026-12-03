@@ -13,6 +13,10 @@ class AccountRolePolicyTest {
         assertTrue(AccountRolePolicy.isPublic("POST", "/auth/password-reset/request"));
         assertTrue(AccountRolePolicy.isPublic("GET", "/metadata/courses"));
         assertTrue(AccountRolePolicy.isPublic("GET", "/metadata/courses/details"));
+        assertTrue(AccountRolePolicy.isPublic("GET", "/metadata/courses/12"));
+        assertFalse(AccountRolePolicy.isPublic("GET", "/metadata/courses/details/extra"));
+        assertFalse(AccountRolePolicy.isPublic("GET", "/metadata/courses/12/extra"));
+        assertFalse(AccountRolePolicy.isPublic("GET", "/metadata/courses/not-a-course-id"));
         assertTrue(AccountRolePolicy.isPublic("GET", "/metadata/hostels"));
         assertFalse(AccountRolePolicy.isPublic("POST", "/metadata/hostels"));
         assertTrue(AccountRolePolicy.isPublic(
@@ -59,11 +63,28 @@ class AccountRolePolicyTest {
     }
 
     @Test
-    void studentsAndDevelopersHaveTheSameAuthenticatedApiAccess() {
+    void studentsAndDevelopersHaveBroadAccessExceptGloballyDisabledPoiWrites() {
         assertTrue(AccountRolePolicy.canAccess(User.Role.STUDENT, "GET", "/posts"));
         assertTrue(AccountRolePolicy.canAccess(User.Role.STUDENT, "POST", "/events/77/registration"));
         assertTrue(AccountRolePolicy.canAccess(User.Role.DEV, "GET", "/auth/me"));
         assertTrue(AccountRolePolicy.canAccess(User.Role.DEV, "GET", "/test/diagnostics"));
+
+        for (User.Role role : new User.Role[]{
+                User.Role.STUDENT, User.Role.TEACHER, User.Role.DEV,
+                User.Role.AUTHORITY, User.Role.TESTER, User.Role.CAMPUS_CONNECT,
+                User.Role.ADMIN, User.Role.MODERATOR
+        }) {
+            assertFalse(AccountRolePolicy.canAccess(role, "POST", "/map/poi"),
+                    role + " must not create POIs yet");
+            assertFalse(AccountRolePolicy.canAccess(role, "PATCH", "/map/poi/12"),
+                    role + " must not update POIs yet");
+            assertFalse(AccountRolePolicy.canAccess(role, "DELETE", "/map/poi/12"),
+                    role + " must not delete POIs yet");
+        }
+
+        // Read-only POI access remains available to the student and teacher apps.
+        assertTrue(AccountRolePolicy.canAccess(User.Role.STUDENT, "GET", "/map/poi"));
+        assertTrue(AccountRolePolicy.canAccess(User.Role.TEACHER, "GET", "/map/poi/12"));
     }
 
     @Test
