@@ -146,6 +146,21 @@ class FeedViewModel(
         }
     }
 
+    suspend fun refreshFeed(profileUserId: Int?, tab: Int) {
+        val feed = when (tab) {
+            1 -> VoteFeed.EVENTS
+            2 -> VoteFeed.CUSTOM
+            else -> VoteFeed.GENERAL
+        }
+        val existing = feedJobs[feed]
+        if (existing?.isActive == true) {
+            existing.join()
+            return
+        }
+        loadFeed(profileUserId, tab, forceRefresh = true)
+        feedJobs[feed]?.join()
+    }
+
     private suspend fun loadGeneralFeed(
         profileUserId: Int?, generation: Int, responseGeneration: Int, shouldFetchFeed: Boolean, forceRefresh: Boolean
     ) = kotlinx.coroutines.coroutineScope {

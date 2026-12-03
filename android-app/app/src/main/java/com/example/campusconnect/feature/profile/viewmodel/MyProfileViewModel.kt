@@ -3,9 +3,15 @@ package com.example.campusconnect.feature.profile.viewmodel
 import android.app.Application
 import android.net.Uri
 import androidx.compose.runtime.*
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -93,6 +99,57 @@ class MyProfileViewModel(
     fun retryProfileLoad() = loadProfileRequest()
 
     fun retryStatsLoad() = loadStatsRequest()
+
+    suspend fun refreshProfileData() {
+        coroutineScope {
+            awaitAll(
+                async { fetchProfile(force = true) },
+                async { fetchStats(force = true) }
+            )
+        }
+        activePanel?.let { panel -> refreshPanel(panel) }
+    }
+
+    private suspend fun refreshPanel(panel: StatPanel) {
+        when (panel) {
+            StatPanel.CONNECTIONS -> repository.getMyConnections().onSuccess { connections.replaceAll(it) }
+            StatPanel.CLUBS -> repository.getMyClubs().onSuccess { clubs.replaceAll(it) }
+            StatPanel.HONOR -> repository.getProfileHonors().onSuccess {
+                honorRank = it.honorRank; badges.replaceAll(it.badges); medals.replaceAll(it.medals)
+            }
+            StatPanel.INTERESTS -> repository.getSelectedInterests().onSuccess { interests.replaceAll(it) }
+        }
+    }
+
+    private suspend fun fetchProfile(force: Boolean) {
+        if (isProfileLoading) snapshotFlow { isProfileLoading }.first { !it }
+        if (!force && hasLoadedProfile) return
+        isProfileLoading = true
+        profileLoadError = null
+        try {
+            repository.getMyProfile().onSuccess {
+                profile = it
+                if (!isEditMode) editableProfile = it.copy()
+                hasLoadedProfile = true
+            }
+                .onFailure { profileLoadError = it.message ?: "Couldn't load profile." }
+        } catch (error: CancellationException) { throw error }
+        catch (error: Exception) { profileLoadError = error.message ?: "Couldn't load profile." }
+        finally { isProfileLoading = false }
+    }
+
+    private suspend fun fetchStats(force: Boolean) {
+        if (isStatsLoading) snapshotFlow { isStatsLoading }.first { !it }
+        if (!force && hasLoadedStats) return
+        isStatsLoading = true
+        statsLoadError = null
+        try {
+            repository.getMyStats().onSuccess { stats = it; hasLoadedStats = true }
+                .onFailure { statsLoadError = it.message ?: "Couldn't load profile stats." }
+        } catch (error: CancellationException) { throw error }
+        catch (error: Exception) { statsLoadError = error.message ?: "Couldn't load profile stats." }
+        finally { isStatsLoading = false }
+    }
 
     private fun loadProfileRequest() {
         if (isProfileLoading || hasLoadedProfile) return
@@ -665,4 +722,9 @@ class MyProfileViewModel(
                 medals.addAll(honors.medals)
             }
     }
+}
+
+private fun <T> SnapshotStateList<T>.replaceAll(items: List<T>) {
+    clear()
+    addAll(items)
 }

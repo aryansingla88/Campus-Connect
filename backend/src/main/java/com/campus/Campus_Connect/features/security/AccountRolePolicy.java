@@ -44,6 +44,7 @@ public final class AccountRolePolicy {
 
         if (!"POST".equals(method)) return false;
         return path.equals("/auth/login") || path.equals("/auth/register") ||
+                path.equals("/auth/refresh") || path.equals("/auth/logout") ||
                 path.equals("/auth/password-reset/request") ||
                 path.equals("/auth/password-reset/verify") ||
                 path.equals("/auth/password-reset/reset");
@@ -82,6 +83,12 @@ public final class AccountRolePolicy {
         if (isDisabledPoiWriteEndpoint(method, path)) return false;
 
         if (isPublic(method, path)) return true;
+
+        // Any currently authenticated account may revoke all of its own sessions.
+        if ("POST".equals(method) && path.equals("/auth/logout-all")) {
+            return role != null;
+        }
+
         if (role == null) return false;
 
         // DEV is manually provisioned in the database and has the same broad

@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Scaffold
+import androidx.compose.material.ExperimentalMaterialApi
+import androidx.compose.material.pullrefresh.pullRefresh
+import androidx.compose.material.pullrefresh.rememberPullRefreshState
 // this "scaffold" function is responsible for the top ribbon
 // and the bottom navigation tabs-> general, evens, custom
 import androidx.compose.runtime.Composable
@@ -41,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.core.view.WindowCompat
 import com.example.campusconnect.core.session.SessionManager
+import com.example.campusconnect.core.ui.LegacyRefreshOverlay
 import com.example.campusconnect.core.visibility.VisibilityApiConfiguration
 import com.example.campusconnect.core.visibility.VisibilityScope
 import com.example.campusconnect.feature.posts.components.EventPostsContent
@@ -65,6 +69,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
+@OptIn(ExperimentalMaterialApi::class)
 fun GeneralFeedScreen(
     initialTab: Int = 0,
     profileUserId: Int? = null,
@@ -82,6 +87,7 @@ fun GeneralFeedScreen(
     val window = LocalContext.current.findActivity()?.window
     val currentUserId = remember { SessionManager.getAuthenticatedUserId() }
     val scope = rememberCoroutineScope()
+    var isPullRefreshing by remember { mutableStateOf(false) }
 
     // The reference feed uses the warm surface behind its status icons. Scope
     // this styling to the Posts feed and restore the app theme on navigation away.
@@ -170,7 +176,15 @@ fun GeneralFeedScreen(
             FloatingFeedTabBar(selectedTab = selectedTab, onTabSelected = { closeSearch(); selectedTab = it })
         }
     ) { padding ->
+        val pullRefreshState = rememberPullRefreshState(isPullRefreshing, {
+            if (!isPullRefreshing) scope.launch {
+                isPullRefreshing = true
+                try { viewModel.refreshFeed(profileUserId, selectedTab) }
+                finally { isPullRefreshing = false }
+            }
+        })
         Box(Modifier.fillMaxSize().background(FeedWarmSurfaceColor)) {
+          Box(Modifier.fillMaxSize().pullRefresh(pullRefreshState)) {
             FeedWaveBackground()
             androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(padding)) {
                 if (showSearch) {
@@ -296,6 +310,8 @@ fun GeneralFeedScreen(
                     )
                 }
             }
+          }
+          LegacyRefreshOverlay(visible = isPullRefreshing)
         }
     }
 

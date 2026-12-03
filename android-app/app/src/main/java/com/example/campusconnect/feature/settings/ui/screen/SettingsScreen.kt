@@ -19,9 +19,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.campusconnect.core.network.RetrofitClient
+import com.example.campusconnect.feature.auth.data.credentials.PasswordCredentialStore
 import com.example.campusconnect.feature.auth.data.remote.request.ChangePasswordRequest
 import com.example.campusconnect.feature.auth.viewmodel.PasswordResetViewModel
 import com.example.campusconnect.feature.auth.ui.RequestPasswordResetDialog
@@ -86,6 +88,7 @@ fun SettingsScreen(
     val resetWarning by passwordResetVm.warning.collectAsState()
     val resetLoading by passwordResetVm.isLoading.collectAsState()
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val fullScreenIds = remember {
         setOf(
             SettingsItemId.PROFILE_VISIBILITY,
@@ -206,6 +209,8 @@ fun SettingsScreen(
                                 ChangePasswordRequest(currentPassword, newPassword)
                             )
                             if (response.isSuccessful && response.body()?.success == true) {
+                                // If a password was saved previously, offer to update it.
+                                PasswordCredentialStore.updateExistingPassword(context, newPassword)
                                 showChangePassword = false
                                 showPasswordChanged = true
                             } else {

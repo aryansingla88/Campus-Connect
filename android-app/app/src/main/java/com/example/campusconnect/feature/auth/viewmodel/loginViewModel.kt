@@ -81,8 +81,13 @@ class LoginViewModel : ViewModel() {
                     if (role == null) {
                         _warning.value = "This account has an unsupported role. Contact support."
                     } else {
-                        SessionManager.saveToken(authResponse.token, role)
-                        _loginSuccess.value = true
+                        val refreshToken = authResponse.refreshToken
+                        if (refreshToken.isNullOrBlank()) {
+                            _warning.value = "Login response did not include a refresh token. Please try again."
+                        } else {
+                            SessionManager.saveSession(authResponse.token, refreshToken, role)
+                            _loginSuccess.value = true
+                        }
                     }
 
                 } else {

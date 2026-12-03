@@ -9,7 +9,7 @@ import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.example.campusconnect.core.session.SessionManager
+import com.example.campusconnect.feature.auth.session.AuthSessionManager
 import com.example.campusconnect.feature.auth.authNav
 import com.example.campusconnect.feature.events.eventNav
 import com.example.campusconnect.feature.registrations.RegistrationNav
@@ -87,7 +87,7 @@ private fun TestScreenRoute(navController: NavController, route: String) {
         onProfile = { navController.navigate(ProfileRoutes.MY_PROFILE) },
         onSettings = { navController.navigate("settings_graph") },
         onLogout = {
-            SessionManager.clearSession()
+            AuthSessionManager.logoutCurrentDevice()
             navController.navigate("login") {
                 popUpTo(route) { inclusive = true }
             }

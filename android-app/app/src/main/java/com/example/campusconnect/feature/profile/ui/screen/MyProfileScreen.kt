@@ -6,9 +6,15 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import androidx.compose.material.ExperimentalMaterialApi
+import androidx.compose.material.pullrefresh.pullRefresh
+import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import com.example.campusconnect.core.ui.LegacyRefreshOverlay
 import androidx.lifecycle.viewmodel.compose.viewModel
 
 import com.example.campusconnect.core.utils.Image.ImagePickerSheet
@@ -34,6 +40,7 @@ import com.example.clubs.ui.ClubDetailRoute
 //-------------------------------
 
 @Composable
+@OptIn(ExperimentalMaterialApi::class)
 fun MyProfileScreen(
     onBack: () -> Unit = {},
     onSettings: () -> Unit = {},
@@ -55,6 +62,16 @@ fun MyProfileScreen(
 
     val snackbarHostState = remember {
         SnackbarHostState()
+    }
+    val refreshScope = rememberCoroutineScope()
+    var isPullRefreshing by remember { mutableStateOf(false) }
+    val startProfileRefresh: () -> Unit = {
+        if (!isPullRefreshing) {
+            isPullRefreshing = true
+            refreshScope.launch {
+                try { vm.refreshProfileData() } finally { isPullRefreshing = false }
+            }
+        }
     }
 
     LaunchedEffect(initialEditMode) {
@@ -233,6 +250,10 @@ fun MyProfileScreen(
         }
     ) { innerPadding ->
 
+        val pullRefreshState = rememberPullRefreshState(isPullRefreshing, startProfileRefresh)
+        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().pullRefresh(pullRefreshState)) {
+
         //-------------------------------
         // Main Layout
         //-------------------------------
@@ -250,6 +271,10 @@ fun MyProfileScreen(
             if (vm.isProfileLoading && !vm.hasLoadedProfile) {
                 ProfileSkeleton(showHeader = true, showBody = false)
             } else if (vm.hasLoadedProfile) ProfileHeader(
+                modifier = Modifier.profileHeaderPullGesture(
+                    enabled = !isPullRefreshing,
+                    onPull = startProfileRefresh
+                ),
                 entityId = currentProfile.userId,
                 avatarUrl = currentProfile.avatarUrl,
                 avatarUri = vm.selectedAvatarUri,
@@ -482,5 +507,8 @@ fun MyProfileScreen(
                 }
             }
         }
+        }
+        LegacyRefreshOverlay(visible = isPullRefreshing)
     }
+}
 }

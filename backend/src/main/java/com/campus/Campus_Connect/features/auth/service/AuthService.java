@@ -56,6 +56,7 @@ public class AuthService {
     private final EmailService emailService;
 
     private final JwtService jwtService;
+    private final RefreshTokenService refreshTokenService;
     private final GoogleIdTokenVerifierService googleIdTokenVerifierService;
 
     // Registration trusts only the identity returned by Google's verified ID token.
@@ -219,18 +220,31 @@ public class AuthService {
             return ApiResponse.failure("Your account has been banned.");
         }
 
-        String token = jwtService.generateToken(foundUser.getId(), foundUser.getRole());
-
-        AuthResponse response = AuthResponse.builder()
-                .token(token)
-                .role(foundUser.getRole())
-                .build();
+        AuthResponse response = refreshTokenService.issueFor(foundUser);
 
 
         return ApiResponse.success(
                 response,
                 "Login successful."
         );
+    }
+
+    public ApiResponse<AuthResponse> refreshSession(String refreshToken) {
+        return ApiResponse.success(
+                refreshTokenService.rotate(refreshToken),
+                "Session refreshed successfully."
+        );
+    }
+
+    public ApiResponse<Void> logout(String refreshToken) {
+        refreshTokenService.revoke(refreshToken);
+        return ApiResponse.success(null, "Logged out successfully.");
+    }
+
+    public ApiResponse<Void> logoutAll() {
+        User currentUser = SecurityUtils.getCurrentUser();
+        refreshTokenService.revokeAllForUser(currentUser.getId());
+        return ApiResponse.success(null, "All sessions have been logged out.");
     }
 
     public ApiResponse<UserResponse> getCurrentUser() {
@@ -639,6 +653,7 @@ public class AuthService {
         user.setPasswordHash(newPasswordHash);
 
         userRepository.save(user);
+        refreshTokenService.revokeAllForUser(user.getId());
 
 
         /*
@@ -678,6 +693,7 @@ public class AuthService {
 
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         userRepository.save(user);
+        refreshTokenService.revokeAllForUser(user.getId());
         return ApiResponse.success(null, "Password changed successfully.");
     }
 }

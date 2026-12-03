@@ -34,6 +34,7 @@ import com.example.campusconnect.feature.profile.model.ProfileHonor
 
 @Composable
 fun ProfileHeader(
+    modifier: Modifier = Modifier,
     entityId: Int,
     avatarUrl: String?,
     avatarUri: Uri? = null,
@@ -60,7 +61,7 @@ fun ProfileHeader(
     }
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(
                 RoundedCornerShape(
