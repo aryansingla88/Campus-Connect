@@ -2,6 +2,7 @@ package com.campus.Campus_Connect.features.event.repository;
 
 import com.campus.Campus_Connect.features.event.entity.Event;
 import com.campus.Campus_Connect.features.event.entity.enums.ApprovalStatus;
+import com.campus.Campus_Connect.features.event.entity.enums.EventState;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
@@ -35,8 +36,8 @@ public interface EventRepository extends JpaRepository<Event, Integer>, JpaSpeci
             @org.springframework.data.repository.query.Param("categoryId")
             Integer categoryId
     );
+    List<Event> findByEventStateIn(Collection<EventState> states);
 
-    // 2. Scheduler ke liye: Sirf un events ko uthao jinki calculation karni hai
-    @Query("SELECT e FROM Event e WHERE e.eventState IN ('ACTIVE', 'UPCOMING')")
-    List<Event> findEventsForPriorityCalculation();
+    // Include all non-cancelled states so date edits can move completed events back.
+    List<Event> findAllByEventStateNot(EventState eventState);
 }

@@ -10,6 +10,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.WorkspacePremium
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.GroupAdd
@@ -18,6 +25,10 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PersonSearch
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,12 +52,25 @@ private val JoinFg = Color(0xFF6C4CF1)
 private val SoloBg = Color(0xFFDDF6EA)
 private val SoloFg = Color(0xFF12A05C)
 private val CardOutline = Color(0xFFE6E8EC)
+private val BackBg = Color(0xFFF1F1F3)
+private val StatusHeaderBg = Color(0xFFFFF4E5)
+private val StatusChipBg = Color(0xFFFFE7CC)
+private val StatusChipFg = Color(0xFF7A3E00)
+private val ActionHeaderBg = Color(0xFFF4F2FE)
+private val ActionChipBg = Color(0xFFE9E5FD)
+private val ActionChipFg = Color(0xFF2A1A8C)
+private val DangerBg = Color(0xFFFFEFEF)
+private val DangerFg = Color(0xFFD7262E)
+private val NextGradient = Brush.horizontalGradient(listOf(Color(0xFFFF6A1A), Color(0xFFFF4D00)))
 
 /** "How would you like to participate?" — create a team, join one, or go solo. */
 @Composable
 fun ParticipationChoiceScreen(
     allowSolo: Boolean,
     selected: ParticipationMode?,
+    assignedTeamName: String? = null,
+    assignedTeamRole: String? = null,
+    onDeleteAssignedTeam: () -> Unit = {},
     teamName: String,
     teamNameAvailable: Boolean?,
     checkingTeamName: Boolean,
@@ -57,24 +81,31 @@ fun ParticipationChoiceScreen(
     onSelect: (ParticipationMode) -> Unit,
     onNext: () -> Unit,
     onBack: () -> Unit,
+    onExitModule: () -> Unit = onBack,
+    deletingTeam: Boolean = false,
 ) {
+    val nextEnabled = if (assignedTeamName != null) true
+    else selected != null &&
+            (selected != ParticipationMode.CREATE_TEAM || teamNameAvailable == true) &&
+            !checkingTeamName
+
     Scaffold(
         modifier = Modifier.flowPageBackground(),
         containerColor = Color.Transparent,
         topBar = {
             FlowTopBar(
                 title = "Event Registration",
-                onBack = onBack,
+                onBack = onExitModule,
                 step = UserRegistrationStep.PARTICIPATION.progress,
             )
         },
         bottomBar = {
-            NextBottomBar(
-                onClick = onNext,
-                enabled = selected != null && (selected != ParticipationMode.CREATE_TEAM || teamNameAvailable == true)
-                        && !checkingTeamName && !creatingTeam,
-                loading = creatingTeam,
+            ChoiceBottomBar(
                 onBack = onBack,
+                onNext = onNext,
+                nextEnabled = nextEnabled && !deletingTeam,
+                backEnabled = !deletingTeam,
+                loading = creatingTeam,
             )
         },
     ) { padding ->
@@ -94,38 +125,54 @@ fun ParticipationChoiceScreen(
             )
             Spacer(Modifier.height(2.dp))
 
-            ParticipationOptionCard(
-                icon = Icons.Outlined.GroupAdd,
-                iconBackground = OrangeLight,
-                iconTint = OrangePrimary,
-                title = "Create a new team",
-                description = "Become a team leader and invite others later.",
-                selected = selected == ParticipationMode.CREATE_TEAM,
-                onClick = { onSelect(ParticipationMode.CREATE_TEAM) },
-            )
-            ParticipationOptionCard(
-                icon = Icons.Outlined.PersonSearch,
-                iconBackground = JoinBg,
-                iconTint = JoinFg,
-                title = "Join an existing team",
-                description = "Browse and request to join available teams.",
-                selected = selected == ParticipationMode.JOIN_TEAM,
-                onClick = { onSelect(ParticipationMode.JOIN_TEAM) },
-            )
-            if (allowSolo) {
-                ParticipationOptionCard(
-                    icon = Icons.Outlined.Person,
-                    iconBackground = SoloBg,
-                    iconTint = SoloFg,
-                    title = "Continue solo",
-                    description = "Participate individually in this event.",
-                    note = "(Solo registration is allowed (min 1 member).)",
-                    selected = selected == ParticipationMode.SOLO,
-                    onClick = { onSelect(ParticipationMode.SOLO) },
-                )
+            androidx.compose.animation.AnimatedVisibility(visible = deletingTeam) {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(OrangeLight).padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = OrangePrimary)
+                    Text("Deleting team...", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                }
             }
 
-            AnimatedVisibility(visible = selected == ParticipationMode.CREATE_TEAM) {
+            if (assignedTeamName != null) {
+                AssignedTeamCard(
+                    teamName = assignedTeamName,
+                    role = assignedTeamRole,
+                    onDeleteTeam = onDeleteAssignedTeam,
+                    deleting = deletingTeam,
+                )
+            } else {
+                ParticipationOptionCard(
+                    icon = Icons.Outlined.GroupAdd,
+                    iconBackground = OrangeLight,
+                    iconTint = OrangePrimary,
+                    title = "Create a new team",
+                    description = "Become a team leader and invite others later.",
+                    selected = selected == ParticipationMode.CREATE_TEAM,
+                    onClick = { onSelect(ParticipationMode.CREATE_TEAM) },
+                )
+                ParticipationOptionCard(
+                    icon = Icons.Outlined.PersonSearch,
+                    iconBackground = JoinBg,
+                    iconTint = JoinFg,
+                    title = "Join an existing team",
+                    description = "Browse and request to join available teams.",
+                    selected = selected == ParticipationMode.JOIN_TEAM,
+                    onClick = { onSelect(ParticipationMode.JOIN_TEAM) },
+                )
+                if (allowSolo) {
+                    ParticipationOptionCard(
+                        icon = Icons.Outlined.Person,
+                        iconBackground = SoloBg,
+                        iconTint = SoloFg,
+                        title = "Continue solo",
+                        description = "Participate individually in this event.",
+                        note = "(Solo registration is allowed (min 1 member).)",
+                        selected = selected == ParticipationMode.SOLO,
+                        onClick = { onSelect(ParticipationMode.SOLO) },
+                    )
+                }
+            }
+
+            AnimatedVisibility(visible = assignedTeamName == null && selected == ParticipationMode.CREATE_TEAM) {
                 TeamNameSection(
                     teamName = teamName,
                     teamNameAvailable = teamNameAvailable,
@@ -137,6 +184,213 @@ fun ParticipationChoiceScreen(
                 )
             }
             Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+/** Back + Next buttons for this screen. */
+@Composable
+private fun ChoiceBottomBar(
+    onBack: () -> Unit,
+    onNext: () -> Unit,
+    nextEnabled: Boolean,
+    backEnabled: Boolean,
+    loading: Boolean,
+) {
+    Surface(color = Color.White, shadowElevation = 8.dp) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Button(
+                onClick = onBack,
+                enabled = backEnabled && !loading,
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = BackBg,
+                    contentColor = TextPrimary,
+                ),
+                elevation = null,
+                modifier = Modifier.weight(0.38f).height(56.dp),
+            ) {
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Back", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            }
+
+            val nextActive = nextEnabled && !loading
+            Surface(
+                onClick = onNext,
+                enabled = nextActive,
+                shape = RoundedCornerShape(16.dp),
+                color = Color.Transparent,
+                modifier = Modifier.weight(0.62f).height(56.dp),
+            ) {
+                Row(
+                    Modifier
+                        .fillMaxSize()
+                        .background(NextGradient, alpha = if (nextActive || loading) 1f else 0.4f),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (loading) {
+                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Color.White)
+                    } else {
+                        Text("Next", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Spacer(Modifier.width(10.dp))
+                        Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AssignedTeamCard(
+    teamName: String,
+    role: String?,
+    onDeleteTeam: () -> Unit,
+    deleting: Boolean,
+) {
+    var showDeleteConfirmation by remember { mutableStateOf(false) }
+    val isLeader = role == "leader"
+
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        // Card 1: Current status
+        SectionCard(
+            headerBg = StatusHeaderBg,
+            chipBg = StatusChipBg,
+            chipIcon = Icons.Outlined.Info,
+            chipIconTint = OrangePrimary,
+            chipText = "Current status",
+            chipTextColor = StatusChipFg,
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Box(
+                    Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)).background(OrangeLight),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (isLeader) {
+                            Icon(Icons.Outlined.WorkspacePremium, contentDescription = null, tint = OrangePrimary, modifier = Modifier.size(14.dp))
+                        }
+                        Icon(Icons.Outlined.Groups, contentDescription = null, tint = OrangePrimary, modifier = Modifier.size(32.dp))
+                    }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        if (isLeader) "You're already the leader of" else "You're already a member of",
+                        fontSize = 14.sp,
+                        color = TextSecondary,
+                    )
+                    Text(teamName, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                    Text(
+                        "Your team choice is saved. Continue to complete your registration.",
+                        fontSize = 14.sp,
+                        lineHeight = 21.sp,
+                        color = TextSecondary,
+                    )
+                }
+            }
+        }
+
+        // Card 2: What can you do? (leaders only)
+        if (isLeader) {
+            SectionCard(
+                headerBg = ActionHeaderBg,
+                chipBg = ActionChipBg,
+                chipIcon = Icons.Outlined.Bolt,
+                chipIconTint = JoinFg,
+                chipText = "What can you do?",
+                chipTextColor = ActionChipFg,
+            ) {
+                Text(
+                    "If you want to participate in a different way, you can delete this team and choose another option (e.g., create a new team, join a team, or register solo).",
+                    fontSize = 14.sp,
+                    lineHeight = 21.sp,
+                    color = TextSecondary,
+                )
+                Spacer(Modifier.height(14.dp))
+                Surface(
+                    onClick = { showDeleteConfirmation = true },
+                    enabled = !deleting,
+                    shape = RoundedCornerShape(16.dp),
+                    color = DangerBg,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = DangerFg, modifier = Modifier.size(24.dp))
+                        Text(
+                            "Delete team to change option",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = DangerFg,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, tint = DangerFg, modifier = Modifier.size(20.dp))
+                    }
+                }
+            }
+        }
+    }
+    if (showDeleteConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirmation = false },
+            title = { Text("Delete team?") },
+            text = { Text("This will remove your team so you can choose another registration option. You can only delete it while no other participants are assigned.") },
+            confirmButton = {
+                TextButton(onClick = { showDeleteConfirmation = false; onDeleteTeam() }) {
+                    Text("Delete team", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirmation = false }) { Text("Keep team") }
+            },
+        )
+    }
+}
+
+/** White card with a tinted header strip holding a pill chip. */
+@Composable
+private fun SectionCard(
+    headerBg: Color,
+    chipBg: Color,
+    chipIcon: ImageVector,
+    chipIconTint: Color,
+    chipText: String,
+    chipTextColor: Color,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, CardOutline),
+        shadowElevation = 2.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column {
+            Box(
+                Modifier.fillMaxWidth().background(headerBg).padding(horizontal = 14.dp, vertical = 12.dp),
+            ) {
+                Row(
+                    Modifier.clip(RoundedCornerShape(50)).background(chipBg).padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(chipIcon, contentDescription = null, tint = chipIconTint, modifier = Modifier.size(18.dp))
+                    Text(chipText, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = chipTextColor)
+                }
+            }
+            Column(Modifier.padding(18.dp), content = content)
         }
     }
 }

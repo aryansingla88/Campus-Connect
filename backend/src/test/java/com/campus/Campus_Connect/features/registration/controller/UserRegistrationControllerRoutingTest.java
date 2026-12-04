@@ -203,7 +203,6 @@ class UserRegistrationControllerRoutingTest {
         when(service.rejectTeamRequest(31)).thenReturn(ApiResponse.success(response, "ok"));
         when(service.cancelTeamRequest(31)).thenReturn(ApiResponse.success(response, "ok"));
         when(service.getMyTeamRequests()).thenReturn(ApiResponse.success(List.of(response), "ok"));
-        when(service.getTeamRequests(7)).thenReturn(ApiResponse.success(List.of(response), "ok"));
 
         mockMvc.perform(post("/events/registrations/19/team-requests").contentType("application/json")
                         .content("{\"teamId\":7}"))
@@ -212,7 +211,6 @@ class UserRegistrationControllerRoutingTest {
                         .content("{\"registrationId\":19}"))
                 .andExpect(status().isOk());
         mockMvc.perform(get("/events/registrations/team-requests")).andExpect(status().isOk());
-        mockMvc.perform(get("/events/teams/7/requests")).andExpect(status().isOk());
         mockMvc.perform(post("/events/team-requests/31/accept")).andExpect(status().isOk());
         mockMvc.perform(post("/events/team-requests/31/reject")).andExpect(status().isOk());
         mockMvc.perform(post("/events/team-requests/31/cancel")).andExpect(status().isOk());
@@ -220,7 +218,6 @@ class UserRegistrationControllerRoutingTest {
         verify(service).createTeamJoinRequest(eq(19), any(CreateTeamJoinRequest.class));
         verify(service).createTeamInvitation(eq(7), any(CreateTeamInvitationRequest.class));
         verify(service).getMyTeamRequests();
-        verify(service).getTeamRequests(7);
         verify(service).acceptTeamRequest(31);
         verify(service).rejectTeamRequest(31);
         verify(service).cancelTeamRequest(31);

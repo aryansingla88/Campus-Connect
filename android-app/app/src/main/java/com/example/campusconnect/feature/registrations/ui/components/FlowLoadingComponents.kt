@@ -109,6 +109,7 @@ internal fun FieldSkeleton(brush: Brush, tall: Boolean = false, labelWidth: Floa
 internal fun FlowLoadingScreen(
     step: Int,
     onBack: () -> Unit,
+    onExitModule: () -> Unit = onBack,
     modifier: Modifier = Modifier,
     title: String = "Event Registration",
     error: String? = null,
@@ -119,7 +120,7 @@ internal fun FlowLoadingScreen(
     Scaffold(
         modifier = modifier.flowPageBackground(),
         containerColor = Color.Transparent,
-        topBar = { FlowTopBar(title = title, onBack = onBack, step = step) },
+        topBar = { FlowTopBar(title = title, onBack = onExitModule, step = step) },
     ) { padding ->
         if (error == null) {
             val brush = shimmerBrush()
@@ -201,11 +202,11 @@ internal fun TeamListSkeleton(modifier: Modifier = Modifier, rows: Int = 4) {
 
 /** Shown while the final submit call is in flight: real indeterminate progress, no back action. */
 @Composable
-fun SubmittingRegistrationScreen() {
+fun SubmittingRegistrationScreen(onExitModule: () -> Unit) {
     Scaffold(
         modifier = Modifier.flowPageBackground(),
         containerColor = Color.Transparent,
-        topBar = { FlowTopBar(title = "Event Registration", onBack = {}, step = 3, backEnabled = false) },
+        topBar = { FlowTopBar(title = "Event Registration", onBack = onExitModule, step = 3) },
     ) { padding ->
         Column(
             modifier = Modifier

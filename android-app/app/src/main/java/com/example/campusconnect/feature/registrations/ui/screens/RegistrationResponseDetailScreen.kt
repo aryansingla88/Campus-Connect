@@ -62,6 +62,7 @@ fun RegistrationResponseDetailScreen(
     viewModel: RegistrationResponsesViewModel,
     onBack: () -> Unit,
     onMore: () -> Unit = {},
+    loadDetailsOnEnter: Boolean = true,
 ) {
     val detailStates by viewModel.details.collectAsState()
     val selectedMembers by viewModel.selectedMembers.collectAsState()
@@ -70,8 +71,8 @@ fun RegistrationResponseDetailScreen(
     val state = detailStates[registrationId].takeIf { belongsToCurrentEvent }
 
     // No-op when the list already loaded this registration.
-    LaunchedEffect(eventId, registrationId, belongsToCurrentEvent) {
-        if (belongsToCurrentEvent) viewModel.loadDetails(eventId, registrationId)
+    LaunchedEffect(eventId, registrationId, belongsToCurrentEvent, loadDetailsOnEnter) {
+        if (belongsToCurrentEvent && loadDetailsOnEnter) viewModel.loadDetails(eventId, registrationId)
     }
 
     Scaffold(

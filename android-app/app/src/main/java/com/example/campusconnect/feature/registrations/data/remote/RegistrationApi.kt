@@ -11,6 +11,9 @@ import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.PUT
 import retrofit2.http.Query
+import retrofit2.http.Multipart
+import retrofit2.http.Part
+import okhttp3.MultipartBody
 
 interface RegistrationApi {
     // Participant registration --------------------------------------------
@@ -27,6 +30,12 @@ interface RegistrationApi {
 
     @DELETE("events/{eventId}/registration")
     suspend fun cancelParticipantRegistration(
+        @Path("eventId") eventId: Int,
+    ): Response<ApiResponse<Unit>>
+
+    /** Deletes only the leader's team, preserving their pending registration and answers. */
+    @DELETE("events/{eventId}/registration/team")
+    suspend fun deleteParticipantTeam(
         @Path("eventId") eventId: Int,
     ): Response<ApiResponse<Unit>>
 
@@ -59,6 +68,14 @@ interface RegistrationApi {
         @Body request: SaveAnswersRequest,
     ): Response<ApiResponse<ParticipantRegistrationDto>>
 
+    @Multipart
+    @POST("events/registrations/{registrationId}/files/{fieldId}")
+    suspend fun uploadRegistrationFile(
+        @Path("registrationId") registrationId: Int,
+        @Path("fieldId") fieldId: Int,
+        @Part file: MultipartBody.Part,
+    ): Response<ApiResponse<String>>
+
     @POST("events/registrations/{registrationId}/team")
     suspend fun createParticipantTeam(
         @Path("registrationId") registrationId: Int,
@@ -84,21 +101,6 @@ interface RegistrationApi {
 
     @GET("events/registrations/team-requests")
     suspend fun getMyTeamRequests(): Response<ApiResponse<List<TeamRequestDto>>>
-
-    @GET("events/teams/{teamId}/requests")
-    suspend fun getTeamJoinRequests(
-        @Path("teamId") teamId: Int,
-    ): Response<ApiResponse<List<TeamRequestDto>>>
-
-    // Backward-compatible team detail endpoints retained by the backend.
-    @GET("events/teams/{teamId}")
-    suspend fun getTeamSummary(@Path("teamId") teamId: Int): Response<ApiResponse<AvailableTeamDto>>
-
-    @GET("events/teams/{teamId}/members")
-    suspend fun getTeamMembers(@Path("teamId") teamId: Int): Response<ApiResponse<List<LegacyTeamMemberDto>>>
-
-    @GET("events/teams/{teamId}/invite-candidates")
-    suspend fun getTeamInviteCandidates(@Path("teamId") teamId: Int): Response<ApiResponse<List<LegacyTeamInviteCandidateDto>>>
 
     @POST("events/team-requests/{requestId}/accept")
     suspend fun acceptTeamRequest(@Path("requestId") requestId: Int): Response<ApiResponse<TeamRequestDto>>
@@ -173,6 +175,18 @@ interface RegistrationApi {
         @Path("registrationId") registrationId: Int
     ): Response<ApiResponse<RegistrationSubmissionDetailResponse>>
 
+    /** Fetches the authenticated user's own submitted solo registration response. */
+    @GET("events/{eventId}/registration/my-response")
+    suspend fun getMyRegistrationResponse(
+        @Path("eventId") eventId: Int,
+    ): Response<ApiResponse<RegistrationSubmissionDetailResponse>>
+
+
+    /** Fetches the authenticated user's own team's submitted response; backend verifies membership. */
+    @GET("events/{eventId}/registration/my-team-response")
+    suspend fun getMyTeamRegistrationResponse(
+        @Path("eventId") eventId: Int,
+    ): Response<ApiResponse<RegistrationSubmissionDetailResponse>>
     @POST("events/{eventId}/registration/fields")
     suspend fun createRegistrationFields(
         @Path("eventId") eventId: Int,

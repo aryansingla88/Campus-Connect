@@ -24,8 +24,9 @@ import com.campus.Campus_Connect.features.registration.dto.response.TeamRequestR
 import com.campus.Campus_Connect.features.registration.dto.response.ParticipantRegistrationConfigResponse;
 import com.campus.Campus_Connect.features.registration.dto.response.TeamPortalResponse;
 import com.campus.Campus_Connect.features.registration.dto.response.TeamCandidateResponse;
-import com.campus.Campus_Connect.features.registration.dto.response.TeamMemberResponse;
-import com.campus.Campus_Connect.features.registration.dto.response.TeamInviteCandidateResponse;
+import com.campus.Campus_Connect.features.event.dto.response.TeamMemberResponse;
+import com.campus.Campus_Connect.features.metadata.courses.CourseRepository;
+import com.campus.Campus_Connect.common.academic.AcademicStatusCalculator;
 import com.campus.Campus_Connect.features.registration.entity.*;
 import com.campus.Campus_Connect.features.registration.entity.enums.RegistrationStatus;
 import com.campus.Campus_Connect.features.registration.entity.enums.TeamRequestInitiator;
@@ -57,6 +58,7 @@ public class UserRegistrationService {
     private final TeamRequestRepository teamRequestRepository;
     private final EventVisibilityAccessService eventVisibilityAccessService;
     private final BadgeEvaluatorService badgeEvaluatorService;
+    private final CourseRepository courseRepository;
 
     /** Initializes only the participant's draft. Team choice and answers are separate resumable steps. */
     @Transactional
@@ -133,8 +135,8 @@ public class UserRegistrationService {
                 || !leaderRegistration.getTeam().getId().equals(team.getId()))
             return ApiResponse.failure("The team's leader registration is inconsistent.");
         RegistrationConfig config = configRepository.findByEventId(eventId).orElse(null);
-        List<EventRegistration> members = registrationRepository.findByEventIdAndTeamId(eventId, team.getId()).stream()
-                .filter(member -> member.getStatus() != RegistrationStatus.REJECTED).toList();
+        int memberCount = (int) registrationRepository.countByEventIdAndTeamIdAndStatusIn(eventId, team.getId(),
+                List.of(RegistrationStatus.PENDING, RegistrationStatus.WAITLISTED, RegistrationStatus.CONFIRMED));
         boolean isLeader = team.getLeader().getId().equals(user.getId());
         List<TeamRequestResponse> requests = isLeader
                 ? teamRequestRepository.findByTeam_IdOrderByCreatedAtDesc(team.getId()).stream()
@@ -144,18 +146,54 @@ public class UserRegistrationService {
                 : List.of();
         TeamPortalResponse data = TeamPortalResponse.builder()
                 .teamId(team.getId()).leaderUserId(team.getLeader().getId()).teamName(team.getTeamName())
-                .leaderName(team.getLeader().getUsername()).memberCount(members.size())
+                .leaderName(team.getLeader().getUsername()).memberCount(memberCount)
                 .minMembers(config == null ? 1 : config.getMinTeamMembers())
                 .maxMembers(config == null ? 1 : config.getMaxTeamMembers())
                 .status(leaderRegistration.getStatus().name()).currentUserIsLeader(isLeader)
-                .members(members.stream().map(member -> TeamPortalResponse.Member.builder()
-                        .registrationId(member.getId()).userId(member.getUser().getId())
-                        .displayName(member.getUser().getProfile() != null
+                .pendingJoinRequests(requests)
+                .memberNames(registrationRepository.findTeamMembersWithDetails(eventId, team.getId()).stream()
+                        .filter(member -> List.of(RegistrationStatus.PENDING, RegistrationStatus.WAITLISTED, RegistrationStatus.CONFIRMED)
+                                .contains(member.getStatus()))
+                        .map(member -> member.getUser().getProfile() != null
                                 && member.getUser().getProfile().getFullName() != null
-                                ? member.getUser().getProfile().getFullName() : member.getUser().getUsername())
-                        .status(member.getStatus().name()).build()).toList())
-                .pendingJoinRequests(requests).build();
+                                && !member.getUser().getProfile().getFullName().isBlank()
+                                ? member.getUser().getProfile().getFullName()
+                                : member.getUser().getUsername())
+                        .distinct().toList())
+                .members(toTeamMemberResponses(eventId, team.getId(), team.getLeader().getId()))
+                .build();
         return ApiResponse.success(data, "Team portal loaded.");
+    }
+
+    private List<TeamMemberResponse> toTeamMemberResponses(Integer eventId, Integer teamId, Integer leaderUserId) {
+        return registrationRepository.findTeamMembersWithDetails(eventId, teamId).stream()
+                .filter(member -> List.of(RegistrationStatus.PENDING, RegistrationStatus.WAITLISTED,
+                        RegistrationStatus.CONFIRMED).contains(member.getStatus()))
+                .map(member -> {
+                    var user = member.getUser();
+                    var profile = user.getProfile();
+                    Integer courseId = profile == null ? null : profile.getCourseId();
+                    Integer admissionYear = profile == null ? null : profile.getAdmissionYear();
+                    String academicStatus = courseId == null || admissionYear == null ? null
+                            : courseRepository.findById(courseId)
+                                .map(course -> AcademicStatusCalculator.currentStatus(admissionYear,
+                                        course.getDurationYears(), java.time.Clock.systemDefaultZone()))
+                                .map(com.campus.Campus_Connect.common.academic.AcademicStatus::apiValue)
+                                .orElse(null);
+                    String name = profile != null && profile.getFullName() != null
+                            && !profile.getFullName().isBlank() ? profile.getFullName() : user.getUsername();
+                    return TeamMemberResponse.builder()
+                            .registrationId(member.getId())
+                            .userId(user.getId())
+                            .name(name)
+                            .courseId(courseId)
+                            .courseName(courseId == null ? null : courseRepository.findById(courseId).map(com.campus.Campus_Connect.features.metadata.courses.entity.Course::getProgram).orElse(null))
+                            .admissionYear(admissionYear)
+                            .academicStatus(academicStatus)
+                            .avatarUrl(profile == null ? null : profile.getAvatarUrl())
+                            .leader(leaderUserId != null && leaderUserId.equals(user.getId()))
+                            .build();
+                }).toList();
     }
 
     @Transactional
@@ -205,6 +243,7 @@ public class UserRegistrationService {
         return ApiResponse.success(fields, "Registration fields fetched.");
     }
 
+    @Transactional
     public ApiResponse<List<AvailableTeamResponse>> getAvailableTeams(Integer eventId, String search) {
         User user = currentParticipant();
         if (user == null) return ApiResponse.failure("User is not authenticated.");
@@ -212,21 +251,35 @@ public class UserRegistrationService {
         if (event == null) return ApiResponse.failure("Event not found.");
         EventRegistration registration = registrationRepository.findByEventIdAndUserId(eventId, user.getId()).orElse(null);
         if (registration == null) return ApiResponse.failure("Start registration before browsing teams.");
-        String eligibilityError = validateRegistrationEligibility(registration);
-        if (eligibilityError != null) return ApiResponse.failure(eligibilityError);
-        if (registration.getTeam() != null) return ApiResponse.failure("You are already assigned to a team.");
+        if (!List.of(RegistrationStatus.PENDING, RegistrationStatus.WAITLISTED, RegistrationStatus.CONFIRMED)
+                .contains(registration.getStatus()))
+            return ApiResponse.failure("This registration cannot browse teams.");
         RegistrationConfig config = configRepository.findByEventId(eventId).orElse(null);
-        if (config == null || config.getMaxTeamMembers() <= 1) return ApiResponse.failure("Teams are not available for this event.");
+        if (config == null || config.getMaxTeamMembers() <= 1)
+            return ApiResponse.failure("Teams are not available for this event.");
         String query = search == null ? "" : search.trim().toLowerCase();
         List<AvailableTeamResponse> teams = teamRepository.findAllByEvent_Id(eventId).stream()
                 .filter(team -> team.getTeamName().toLowerCase().contains(query))
                 .map(team -> {
                     int count = (int) registrationRepository.countByEventIdAndTeamIdAndStatusIn(eventId, team.getId(),
                             List.of(RegistrationStatus.PENDING, RegistrationStatus.WAITLISTED, RegistrationStatus.CONFIRMED));
+                    List<String> memberNames = registrationRepository.findTeamMembersWithDetails(eventId, team.getId()).stream()
+                            .filter(member -> List.of(RegistrationStatus.PENDING, RegistrationStatus.WAITLISTED, RegistrationStatus.CONFIRMED)
+                                    .contains(member.getStatus()))
+                            .map(member -> member.getUser().getProfile() != null
+                                    && member.getUser().getProfile().getFullName() != null
+                                    && !member.getUser().getProfile().getFullName().isBlank()
+                                    ? member.getUser().getProfile().getFullName()
+                                    : member.getUser().getUsername())
+                            .distinct().toList();
                     return AvailableTeamResponse.builder().teamId(team.getId()).teamName(team.getTeamName())
                             .memberCount(count).capacity(config.getMaxTeamMembers())
-                            .leaderName(team.getLeader() == null ? null : team.getLeader().getUsername()).build();
-                }).filter(team -> team.getMemberCount() < team.getCapacity()).toList();
+                            .leaderName(team.getLeader() == null ? null : team.getLeader().getUsername())
+                            .memberNames(memberNames)
+                            .members(toTeamMemberResponses(eventId, team.getId(),
+                                    team.getLeader() == null ? null : team.getLeader().getId()))
+                            .build();
+                }).toList();
         return ApiResponse.success(teams, "Available teams fetched.");
     }
 
@@ -433,101 +486,9 @@ public class UserRegistrationService {
                 .stream().map(this::toTeamRequestResponse).toList(), "Team requests fetched.");
     }
 
-    @Transactional
-    public ApiResponse<List<TeamRequestResponse>> getTeamRequests(Integer teamId) {
-        User user = currentParticipant();
-        if (user == null) return ApiResponse.failure("User is not authenticated.");
-        EventTeam team = teamRepository.findById(teamId).orElse(null);
-        if (team == null) return ApiResponse.failure("Team not found.");
-        if (team.getLeader() == null || !team.getLeader().getId().equals(user.getId()))
-            return ApiResponse.failure("Only the team leader can view team requests.");
-        return ApiResponse.success(teamRequestRepository.findByTeam_IdOrderByCreatedAtDesc(teamId).stream()
-                .filter(request -> request.getStatus() == TeamRequestStatus.PENDING)
-                .map(this::toTeamRequestResponse).toList(), "Pending team requests fetched.");
-    }
 
-    @Transactional
-    public ApiResponse<AvailableTeamResponse> getTeamSummary(Integer teamId) {
-        User user = currentParticipant();
-        if (user == null) return ApiResponse.failure("User is not authenticated.");
-        EventTeam team = teamRepository.findById(teamId).orElse(null);
-        if (team == null) return ApiResponse.failure("Team not found.");
-        boolean member = registrationRepository.findByEventIdAndUserId(team.getEvent().getId(), user.getId())
-                .map(registration -> registration.getTeam() != null
-                        && registration.getTeam().getId().equals(teamId)
-                        && List.of(RegistrationStatus.PENDING, RegistrationStatus.WAITLISTED,
-                        RegistrationStatus.CONFIRMED).contains(registration.getStatus()))
-                .orElse(false);
-        if (!member) return ApiResponse.failure("Only current team members can view this team.");
-        RegistrationConfig config = configRepository.findByEventId(team.getEvent().getId()).orElse(null);
-        if (config == null) return ApiResponse.failure("Registration is not configured for this event.");
-        int count = (int) registrationRepository.countByEventIdAndTeamIdAndStatusIn(team.getEvent().getId(), teamId,
-                List.of(RegistrationStatus.PENDING, RegistrationStatus.WAITLISTED, RegistrationStatus.CONFIRMED));
-        return ApiResponse.success(AvailableTeamResponse.builder().teamId(teamId).teamName(team.getTeamName())
-                .memberCount(count).capacity(config.getMaxTeamMembers())
-                .leaderName(team.getLeader() == null ? null : team.getLeader().getUsername()).build(),
-                "Team details fetched.");
-    }
 
-    @Transactional
-    public ApiResponse<List<TeamMemberResponse>> getTeamMembers(Integer teamId) {
-        User user = currentParticipant();
-        if (user == null) return ApiResponse.failure("User is not authenticated.");
-        EventTeam team = teamRepository.findById(teamId).orElse(null);
-        if (team == null) return ApiResponse.failure("Team not found.");
-        boolean member = registrationRepository.findByEventIdAndUserId(team.getEvent().getId(), user.getId())
-                .map(registration -> registration.getTeam() != null
-                        && registration.getTeam().getId().equals(teamId)
-                        && List.of(RegistrationStatus.PENDING, RegistrationStatus.WAITLISTED, RegistrationStatus.CONFIRMED)
-                        .contains(registration.getStatus()))
-                .orElse(false);
-        if (!member) return ApiResponse.failure("Only current team members can view team membership.");
-        List<TeamMemberResponse> members = registrationRepository.findByEventIdAndTeamId(team.getEvent().getId(), teamId)
-                .stream()
-                .filter(registration -> List.of(RegistrationStatus.PENDING, RegistrationStatus.WAITLISTED,
-                        RegistrationStatus.CONFIRMED).contains(registration.getStatus()))
-                .map(registration -> TeamMemberResponse.builder()
-                        .registrationId(registration.getId())
-                        .userId(registration.getUser().getId())
-                        .name(registration.getUser().getUsername())
-                        .email(registration.getUser().getEmail())
-                        .role(team.getLeader() != null && registration.getUser().getId().equals(team.getLeader().getId())
-                                ? "LEADER" : "MEMBER")
-                        .build())
-                .toList();
-        return ApiResponse.success(members, "Team members fetched.");
-    }
 
-    @Transactional
-    public ApiResponse<List<TeamInviteCandidateResponse>> getTeamInviteCandidates(Integer teamId) {
-        User user = currentParticipant();
-        if (user == null) return ApiResponse.failure("User is not authenticated.");
-        EventTeam team = teamRepository.findById(teamId).orElse(null);
-        if (team == null) return ApiResponse.failure("Team not found.");
-        if (team.getLeader() == null || !team.getLeader().getId().equals(user.getId()))
-            return ApiResponse.failure("Only the team leader can view invitation candidates.");
-        RegistrationConfig config = configRepository.findByEventId(team.getEvent().getId()).orElse(null);
-        if (config == null) return ApiResponse.failure("Registration is not configured for this event.");
-        long members = registrationRepository.countByEventIdAndTeamIdAndStatusIn(team.getEvent().getId(), teamId,
-                List.of(RegistrationStatus.PENDING, RegistrationStatus.WAITLISTED, RegistrationStatus.CONFIRMED));
-        if (members >= config.getMaxTeamMembers()) return ApiResponse.success(List.of(), "Team is full.");
-        List<TeamInviteCandidateResponse> candidates = registrationRepository.findByEventId(team.getEvent().getId())
-                .stream()
-                .filter(registration -> !registration.getUser().getId().equals(user.getId()))
-                .filter(registration -> registration.getStatus() == RegistrationStatus.PENDING
-                        && registration.getTeam() == null)
-                .filter(registration -> validateRegistrationEligibility(registration) == null)
-                .filter(registration -> teamRequestRepository.findByRegistration_IdAndStatus(
-                        registration.getId(), TeamRequestStatus.PENDING).isEmpty())
-                .map(registration -> TeamInviteCandidateResponse.builder()
-                        .registrationId(registration.getId())
-                        .participantId(registration.getUser().getId())
-                        .name(registration.getUser().getUsername())
-                        .email(registration.getUser().getEmail())
-                        .build())
-                .toList();
-        return ApiResponse.success(candidates, "Eligible invitation candidates fetched.");
-    }
 
     @Transactional
     public ApiResponse<TeamRequestResponse> acceptTeamRequest(Integer requestId) {
@@ -731,6 +692,68 @@ public class UserRegistrationService {
         User user = currentParticipant();
         if (user == null) return ApiResponse.failure("User is not authenticated.");
         return ApiResponse.success(registrationRepository.findByUserId(user.getId()).stream().map(this::toResponse).toList(), "Registrations fetched.");
+    }
+
+    /**
+     * Removes a pending team leader's team assignment while preserving the
+     * participant's registration draft, individual answers and uploaded files.
+     * This is intentionally separate from cancelRegistration(), which deletes
+     * the participant's registration as well.
+     */
+    @Transactional
+    public ApiResponse<Void> deleteTeamKeepRegistration(Integer eventId) {
+        User user = currentParticipant();
+        if (user == null) return ApiResponse.failure("User is not authenticated.");
+
+        EventRegistration observed = registrationRepository
+                .findByEventIdAndUserId(eventId, user.getId()).orElse(null);
+        if (observed == null || observed.getTeam() == null)
+            return ApiResponse.failure("You do not have a team to delete.");
+
+        // Serialize with team-request acceptance and other team mutations.
+        EventTeam team = teamRepository.findByIdForUpdate(observed.getTeam().getId()).orElse(null);
+        if (team == null) return ApiResponse.failure("This team no longer exists.");
+
+        // Keep the same lock order as acceptTeamRequest(): team, then registration.
+        EventRegistration registration = registrationRepository
+                .findByIdForUpdate(observed.getId()).orElse(null);
+        if (registration == null || !registration.getUser().getId().equals(user.getId())
+                || !registration.getEvent().getId().equals(eventId))
+            return ApiResponse.failure("Registration not found.");
+
+        if (registration.getTeam() == null || !registration.getTeam().getId().equals(team.getId()))
+            return ApiResponse.failure("Your team assignment has changed. Refresh and try again.");
+
+        if (team.getLeader() == null || !team.getLeader().getId().equals(user.getId()))
+            return ApiResponse.failure("Only the team leader can delete this team.");
+
+        String eligibilityError = validateRegistrationEligibility(registration);
+        if (eligibilityError != null) return ApiResponse.failure(eligibilityError);
+
+        long activeMembers = registrationRepository.countByEventIdAndTeamIdAndStatusIn(
+                eventId, team.getId(),
+                List.of(RegistrationStatus.PENDING, RegistrationStatus.WAITLISTED, RegistrationStatus.CONFIRMED)
+        );
+        if (activeMembers > 1)
+            return ApiResponse.failure("You cannot delete this team while other participants are assigned.");
+
+        // Detach every registration row first (including rejected historical rows),
+        // so deleting the team cannot cascade into or invalidate participant drafts.
+        List<EventRegistration> teamRegistrations =
+                registrationRepository.findByEventIdAndTeamId(eventId, team.getId());
+        for (EventRegistration member : teamRegistrations) {
+            member.setTeam(null);
+        }
+        registrationRepository.saveAll(teamRegistrations);
+        registrationRepository.flush();
+
+        // Team requests are removed by the event_team_requests FK's ON DELETE CASCADE.
+        // The leader's event_registrations row and answer rows are deliberately retained.
+        teamRepository.delete(team);
+        teamRepository.flush();
+
+        return ApiResponse.success(null,
+                "Team deleted. Your registration and saved individual answers have been kept.");
     }
 
     @Transactional

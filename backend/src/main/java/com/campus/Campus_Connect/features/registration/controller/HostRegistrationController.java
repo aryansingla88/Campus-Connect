@@ -91,6 +91,23 @@ public class HostRegistrationController {
         return hostRegistrationService.getEventRegistration(eventId, registrationId);
     }
 
+    /**
+     * Returns the authenticated participant's own submitted solo response.
+     * Ownership is resolved from the current user, not a client-supplied ID.
+     */
+    @GetMapping("/{eventId}/registration/my-response")
+    public ApiResponse<RegistrationDetailResponse> getMySoloRegistrationResponse(
+            @PathVariable Integer eventId) {
+        return hostRegistrationService.getOwnSoloRegistrationDetail(eventId);
+    }
+
+    /** Only a current member of the event's team may read that team's submitted response. */
+    @GetMapping("/{eventId}/registration/my-team-response")
+    public ApiResponse<RegistrationDetailResponse> getMyTeamRegistrationResponse(
+            @PathVariable Integer eventId) {
+        return hostRegistrationService.getOwnTeamRegistrationDetail(eventId);
+    }
+
     // ============================================================
     // REGISTRATION STATUS
     // ============================================================

@@ -21,6 +21,8 @@ public class TeamMemberResponse {
 
     private Integer courseId;
 
+    private String courseName;
+
     private Integer admissionYear;
 
     private String academicStatus;

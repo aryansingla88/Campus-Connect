@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.campusconnect.feature.registrations.domain.repository.RegistrationResponseRepository
 import com.example.campusconnect.feature.registrations.model.RegistrationDetailResponse
 import com.example.campusconnect.feature.registrations.model.RegistrationResponseItem
+import com.example.campusconnect.feature.registrations.model.RegistrationResponseType
+import com.example.campusconnect.feature.registrations.model.RegistrationResponseStatus
 import com.example.campusconnect.feature.registrations.model.fullName
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -102,6 +104,78 @@ class RegistrationResponsesViewModel(
                     }
                 },
             )
+        }
+    }
+
+    /** Loads the signed-in participant's own submitted solo response without organizer list access. */
+    fun loadOwnSoloRegistration(eventId: Int, registrationId: Int) {
+        val requestEventGeneration = ++eventGeneration
+        listRequestGeneration++
+        _listState.value = RegistrationListUiState(
+            eventId = eventId,
+            loading = false,
+            loaded = true,
+            registrations = listOf(
+                RegistrationResponseItem(
+                    id = registrationId,
+                    name = "Your registration",
+                    email = null,
+                    type = RegistrationResponseType.INDIVIDUAL,
+                    status = RegistrationResponseStatus.CONFIRMED,
+                    submittedAt = null,
+                )
+            ),
+        )
+        _details.value = mapOf(registrationId to RegistrationDetailState.Loading)
+        val requestGeneration = (detailRequestGenerations[registrationId] ?: 0L) + 1L
+        detailRequestGenerations[registrationId] = requestGeneration
+        viewModelScope.launch {
+            val result = repository.getOwnSoloDetails(eventId)
+            val state = result.fold(
+                onSuccess = { RegistrationDetailState.Loaded(it) },
+                onFailure = { RegistrationDetailState.Failed(it.message ?: "Couldn't load your responses.") },
+            )
+            if (isCurrentEvent(eventId, requestEventGeneration) &&
+                detailRequestGenerations[registrationId] == requestGeneration
+            ) {
+                _details.update { it + (registrationId to state) }
+            }
+        }
+    }
+
+    /** Loads the signed-in participant's own submitted team response, with server-side membership enforcement. */
+    fun loadOwnTeamRegistration(eventId: Int, registrationId: Int) {
+        val requestEventGeneration = ++eventGeneration
+        listRequestGeneration++
+        _listState.value = RegistrationListUiState(
+            eventId = eventId,
+            loading = false,
+            loaded = true,
+            registrations = listOf(
+                RegistrationResponseItem(
+                    id = registrationId,
+                    name = "Your team",
+                    email = null,
+                    type = RegistrationResponseType.TEAM,
+                    status = RegistrationResponseStatus.CONFIRMED,
+                    submittedAt = null,
+                )
+            ),
+        )
+        _details.value = mapOf(registrationId to RegistrationDetailState.Loading)
+        val requestGeneration = (detailRequestGenerations[registrationId] ?: 0L) + 1L
+        detailRequestGenerations[registrationId] = requestGeneration
+        viewModelScope.launch {
+            val result = repository.getOwnTeamDetails(eventId)
+            val state = result.fold(
+                onSuccess = { RegistrationDetailState.Loaded(it) },
+                onFailure = { RegistrationDetailState.Failed(it.message ?: "Couldn't load your team's responses.") },
+            )
+            if (isCurrentEvent(eventId, requestEventGeneration) &&
+                detailRequestGenerations[registrationId] == requestGeneration
+            ) {
+                _details.update { it + (registrationId to state) }
+            }
         }
     }
 

@@ -113,7 +113,7 @@ fun RegistrationSubmitFlow(
                 onBack = onExit,
             )
 
-            SubmitScreenKey.SUBMITTING -> SubmittingRegistrationScreen()
+            SubmitScreenKey.SUBMITTING -> SubmittingRegistrationScreen(onExitModule = onExit)
 
             SubmitScreenKey.SUCCESS -> {
                 val receipt = (phase as? SubmitPhase.Success)?.receipt

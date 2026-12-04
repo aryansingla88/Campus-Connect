@@ -64,6 +64,7 @@ import com.example.campusconnect.feature.map.model.MapFilterAction
 import com.example.campusconnect.feature.map.model.resolveMapFilterTap
 import com.example.campusconnect.feature.map.model.selectedMapFilterKeys
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.EventBusy
 import com.example.campusconnect.feature.map.ui.components.events.EventMarkerDialog
 import com.example.campusconnect.feature.map.ui.components.markers.PoiMarkerDialog
 import com.example.campusconnect.feature.map.ui.components.markers.UserMarkerDialog
@@ -94,6 +95,9 @@ fun MapScreen(
     onEventFeatureClick: () -> Unit = {},
     onPosterClick: () -> Unit = {},
     onInAppRegistrationClick: (Int) -> Unit = {},
+    onRegisteredTeamPortalClick: (Int) -> Unit = onInAppRegistrationClick,
+    showRegistrationClosed: Boolean = false,
+    onDismissRegistrationClosed: () -> Unit = {},
     isFeatureActive: Boolean = true,
     viewModel: MapViewModel = viewModel()
 ) {
@@ -105,6 +109,17 @@ fun MapScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     var mapBitmapLoaded by remember(cloudTransition) { mutableStateOf(false) }
     val uiState by viewModel.uiState.collectAsState()
+
+    // A closed-registration result is an informational map state, not an event
+    // preview state. Clear the selected marker before displaying the dialog.
+    LaunchedEffect(showRegistrationClosed) {
+        if (showRegistrationClosed) {
+            viewModel.clearSelection()
+            if (uiState.mode != MapMode.EVENT) {
+                viewModel.selectMode(MapMode.EVENT)
+            }
+        }
+    }
     val trackingMode by viewModel.trackingMode.collectAsState()
     val accountRole by SessionManager.accountRole.collectAsState()
     val restrictedExperience = accountRole == AppRole.TEACHER || accountRole == AppRole.CAMPUS_CONNECT
@@ -723,6 +738,7 @@ fun MapScreen(
         val selectedEventMarker = uiState.selectedMarker as? EventMarkerData
         val selectedEventInfo = uiState.selectedEventInfo
         if (
+            !showRegistrationClosed &&
             selectedEventMarker != null &&
             selectedEventInfo != null &&
             selectedEventInfo.id == selectedEventMarker.sourceId
@@ -751,17 +767,23 @@ fun MapScreen(
                         }
                         "THROUGH_APP" -> {
                             val eventId = selectedEventInfo.id
-                            // EventMarkerDialog is a modal window; close it before
-                            // navigating so it cannot cover registration's loading UI.
-                            viewModel.clearSelection()
-                            onInAppRegistrationClick(eventId)
+                            if (selectedEventInfo.registrationStatus.equals("CONFIRMED", ignoreCase = true)) {
+                                onRegisteredTeamPortalClick(eventId)
+                            } else {
+                                onInAppRegistrationClick(eventId)
+                            }
                         }
                     }
                 }
             )
         }
 
+        if (showRegistrationClosed) {
+            RegistrationClosedDialog(onDismiss = onDismissRegistrationClosed)
+        }
+
         if (
+            !showRegistrationClosed &&
             uiState.selectedMarker is EventMarkerData &&
             !uiState.isDetailLoading &&
             uiState.detailErrorMessage != null
@@ -833,6 +855,65 @@ fun MapScreen(
                     showFilters = false
                     expandedFilterSection = null
                     expandedFilterRows = 0
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RegistrationClosedDialog(onDismiss: () -> Unit) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = Color(0xFFFFFBF5),
+            tonalElevation = 8.dp,
+            shadowElevation = 18.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 26.dp, vertical = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(112.dp)
+                        .background(Color(0xFFFFF0E3), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = androidx.compose.material.icons.Icons.Filled.EventBusy,
+                        contentDescription = null,
+                        tint = Color(0xFFEF6C00),
+                        modifier = Modifier.size(54.dp)
+                    )
+                }
+                Spacer(Modifier.height(22.dp))
+                Text(
+                    text = "Registration Closed",
+                    color = Color(0xFF242424),
+                    fontSize = 23.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "Registration for this event has ended. You can no longer register.",
+                    color = Color(0xFF666666),
+                    fontSize = 16.sp,
+                    lineHeight = 23.sp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+                Spacer(Modifier.height(24.dp))
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFEF6C00),
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text("Got it", fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }

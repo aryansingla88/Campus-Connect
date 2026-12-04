@@ -315,7 +315,7 @@ internal fun RegisterActionButton(
                     Modifier
                 }
             )
-            .clickable(enabled = enabled && !registered && !waitingReview && !rejected, onClick = onClick),
+            .clickable(enabled = registered || (enabled && !waitingReview && !rejected), onClick = onClick),
         horizontalArrangement =
             Arrangement.Center,
         verticalAlignment =

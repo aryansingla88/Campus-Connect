@@ -4,6 +4,7 @@ import lombok.Builder;
 import lombok.Value;
 
 import java.util.List;
+import com.campus.Campus_Connect.features.event.dto.response.TeamMemberResponse;
 
 @Value
 @Builder
@@ -17,15 +18,8 @@ public class TeamPortalResponse {
     Integer maxMembers;
     String status;
     Boolean currentUserIsLeader;
-    List<Member> members;
     List<TeamRequestResponse> pendingJoinRequests;
+    List<String> memberNames;
+    List<TeamMemberResponse> members;
 
-    @Value
-    @Builder
-    public static class Member {
-        Integer registrationId;
-        Integer userId;
-        String displayName;
-        String status;
-    }
 }

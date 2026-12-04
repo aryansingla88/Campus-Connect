@@ -29,6 +29,22 @@ class NetworkRegistrationResponseRepository(
         Result.failure(error)
     }
 
+    override suspend fun getOwnSoloDetails(eventId: Int): Result<RegistrationDetailResponse> = try {
+        val detail = api.getMyRegistrationResponse(eventId)
+            .requireRegistrationData("Could not load your registration responses.")
+        Result.success(detail.toRegistrationDetailResponse())
+    } catch (error: Exception) {
+        Result.failure(error)
+    }
+
+    override suspend fun getOwnTeamDetails(eventId: Int): Result<RegistrationDetailResponse> = try {
+        val detail = api.getMyTeamRegistrationResponse(eventId)
+            .requireRegistrationData("Could not load your team's registration responses.")
+        Result.success(detail.toRegistrationDetailResponse())
+    } catch (error: Exception) {
+        Result.failure(error)
+    }
+
     override suspend fun review(eventId: Int, registrationId: Int, approve: Boolean): Result<Unit> = try {
         val response = if (approve) api.approveRegistration(eventId, registrationId)
         else api.rejectRegistration(eventId, registrationId)

@@ -53,6 +53,7 @@ import com.example.campusconnect.core.session.AppAccessPolicy
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,6 +76,7 @@ import coil.compose.AsyncImage
 import com.example.campusconnect.R
 import com.example.campusconnect.feature.map.model.MapEventInfo
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 
 internal val OrangePrimary = Color(0xFFFE5200)
@@ -114,6 +116,18 @@ fun EventMarkerDialog(
     val sheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = false
     )
+    val sheetScope = rememberCoroutineScope()
+
+    // Close the preview sheet completely before starting the registration
+    // navigation transition. ModalBottomSheet is hosted in a separate window;
+    // navigating immediately would make the transition appear underneath it.
+    val closeSheetThenRegister: () -> Unit = {
+        sheetScope.launch {
+            sheetState.hide()
+            onDismiss()
+            onRegisterClick()
+        }
+    }
 
     /*
      * IMPORTANT
@@ -157,7 +171,7 @@ fun EventMarkerDialog(
             onNavigateClick = onNavigateClick,
             navigateEnabled = navigateEnabled,
             onDiscussionClick = onDiscussionClick,
-            onRegisterClick = onRegisterClick,
+            onRegisterClick = closeSheetThenRegister,
             onNotifyClick = onNotifyClick,
             onNearbyEventClick = onNearbyEventClick
         )

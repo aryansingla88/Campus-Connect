@@ -18,19 +18,26 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.example.campusconnect.feature.registrations.ui.model.ParticipantQuestionUiModel
 import com.example.campusconnect.feature.registrations.model.UserRegistrationStep
+import com.example.campusconnect.feature.registrations.model.AttachedFile
+import com.example.campusconnect.feature.registrations.ui.model.ParticipantQuestionKind
 
 /** Step 1/3: the participant's individual-type questions (profile fields come prefilled). */
 @Composable
 fun IndividualDetailsScreen(
     questions: List<ParticipantQuestionUiModel>,
     answers: Map<Int, String>,
+    files: Map<Int, AttachedFile>,
+    fileErrors: Map<Int, String>,
     showErrors: Boolean,
     isSaving: Boolean,
     transientError: String?,
     onErrorShown: () -> Unit,
     onAnswerChange: (questionId: Int, value: String) -> Unit,
+    onFilePicked: (questionId: Int, file: AttachedFile) -> Unit,
+    onFileRemoved: (questionId: Int) -> Unit,
     onNext: () -> Unit,
     onBack: () -> Unit,
+    onExitModule: () -> Unit = onBack,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(transientError) {
@@ -46,7 +53,7 @@ fun IndividualDetailsScreen(
         topBar = {
             FlowTopBar(
                 title = "Event Registration",
-                onBack = onBack,
+                onBack = onExitModule,
                 step = UserRegistrationStep.DETAILS.progress,
             )
         },
@@ -72,6 +79,12 @@ fun IndividualDetailsScreen(
                     value = answers[question.backendId].orEmpty(),
                     onValueChange = { onAnswerChange(question.backendId, it) },
                     showError = showErrors,
+                    attachment = if (question.kind == ParticipantQuestionKind.FILE) QuestionAttachment(
+                        file = files[question.backendId],
+                        error = fileErrors[question.backendId],
+                        onPicked = { onFilePicked(question.backendId, it) },
+                        onRemoved = { onFileRemoved(question.backendId) },
+                    ) else null,
                 )
             }
             Spacer(Modifier.height(8.dp))

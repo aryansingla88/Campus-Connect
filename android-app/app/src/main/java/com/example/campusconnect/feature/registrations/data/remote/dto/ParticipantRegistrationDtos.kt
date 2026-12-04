@@ -43,6 +43,8 @@ data class AvailableTeamDto(
     val memberCount: Int?,
     val capacity: Int?,
     val leaderName: String?,
+    val memberNames: List<String>?,
+    val members: List<TeamMemberDto>?,
 )
 
 data class TeamRequestDto(
@@ -78,6 +80,18 @@ data class TeamCandidateDto(
     val displayName: String?,
 )
 
+data class TeamMemberDto(
+    val registrationId: Int?,
+    val userId: Int?,
+    val name: String?,
+    val courseId: Int?,
+    val courseName: String?,
+    val admissionYear: Int?,
+    val academicStatus: String?,
+    val avatarUrl: String?,
+    val leader: Boolean?,
+)
+
 data class TeamPortalResponseDto(
     val teamId: Int?,
     val leaderUserId: Int?,
@@ -88,30 +102,8 @@ data class TeamPortalResponseDto(
     val maxMembers: Int?,
     val status: String?,
     val currentUserIsLeader: Boolean?,
-    val members: List<TeamMemberResponseDto>?,
     val pendingJoinRequests: List<TeamRequestDto>?,
-)
-data class TeamMemberResponseDto(
-    val registrationId: Int?,
-    val userId: Int?,
-    val displayName: String?,
-    val status: String?,
+    val memberNames: List<String>?,
+    val members: List<TeamMemberDto>?,
 )
 
-/** Response shapes for the legacy team detail endpoints kept for API compatibility. */
-data class LegacyTeamMemberDto(
-    val registrationId: Int?,
-    val userId: Int?,
-    val name: String?,
-    val email: String? = null,
-    val role: String? = null,
-    val program: String? = null,
-)
-
-data class LegacyTeamInviteCandidateDto(
-    val registrationId: Int?,
-    val participantId: Int?,
-    val name: String?,
-    val email: String? = null,
-    val program: String? = null,
-)

@@ -25,13 +25,13 @@ class NetworkSubmissionRepository(
     }
 
     override suspend fun submit(request: SubmissionRequest): Result<SubmissionReceipt> = runCatching {
-        require(request.files.isEmpty()) {
-            "File upload questions are not supported yet. Your registration was not submitted. Remove the file answer or contact the event host."
-        }
+        uploadRegistrationFiles(api, request.context.registrationId, request.files)
         if (request.context.mode != ParticipationMode.JOIN_TEAM && request.teamAnswers.isNotEmpty()) {
             api.saveParticipantAnswers(
                 request.context.registrationId,
-                request.teamAnswers.toSaveAnswersRequest("TEAM"),
+                request.teamAnswers.filterKeys { it !in request.files.keys }
+                    .filterValues { !it.startsWith("registration-file:") }
+                    .toSaveAnswersRequest("TEAM"),
             ).requireRegistrationData("Could not save team answers.")
         }
         api.finalizeParticipantRegistration(request.context.registrationId)

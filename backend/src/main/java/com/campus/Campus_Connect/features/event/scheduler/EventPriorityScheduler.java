@@ -1,6 +1,7 @@
 package com.campus.Campus_Connect.features.event.scheduler;
 
 import com.campus.Campus_Connect.features.event.entity.Event;
+import com.campus.Campus_Connect.features.event.entity.enums.EventState;
 import com.campus.Campus_Connect.features.event.repository.EventRepository;
 import com.campus.Campus_Connect.features.event.service.priority.PriorityCalculatorService;
 import lombok.RequiredArgsConstructor;
@@ -10,6 +11,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.EnumSet;
 
 @Slf4j
 @Component
@@ -26,7 +28,9 @@ public class EventPriorityScheduler {
         log.info("⏳ Starting Event Priority Algorithm Scheduler...");
 
         // 1. pick events for calculation (ACTIVE / UPCOMING)
-        List<Event> applicableEvents = eventRepository.findEventsForPriorityCalculation();
+        List<Event> applicableEvents = eventRepository.findByEventStateIn(
+                EnumSet.of(EventState.UPCOMING, EventState.ONGOING)
+        );
 
         if (applicableEvents.isEmpty()) {
             log.info("✅ No active/upcoming events found to update.");

@@ -12,7 +12,19 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.unit.dp
 import com.example.campusconnect.feature.registrations.model.RegistrationQuickFields
+import com.example.campusconnect.feature.registrations.model.RegistrationSession
+import com.example.campusconnect.feature.registrations.model.ParticipationMode
+import com.example.campusconnect.feature.registrations.model.UserRegistrationStep
+import com.example.campusconnect.feature.registrations.model.RegistrationResponseItem
+import com.example.campusconnect.feature.registrations.model.RegistrationResponseType
+import com.example.campusconnect.feature.registrations.model.RegistrationResponseStatus
+import com.example.campusconnect.feature.registrations.viewmodel.PortalState
+import com.example.campusconnect.feature.registrations.ui.screens.TeamPortalScreen
 import com.example.campusconnect.feature.registrations.ui.screens.RegistrationResponseDetailScreen
 import com.example.campusconnect.feature.registrations.viewmodel.RegistrationFormViewModel
 import com.example.campusconnect.feature.registrations.viewmodel.RegistrationResponsesViewModel
@@ -22,9 +34,8 @@ import com.example.campusconnect.feature.registrations.ui.screens.FormBuilderScr
 import com.example.campusconnect.feature.registrations.ui.screens.RegistrationSetupScreen
 import com.example.campusconnect.feature.registrations.ui.screens.RegistrationResponsesScreen
 import com.example.campusconnect.feature.registrations.ui.screens.TeamQuestionsScreen
-import com.example.campusconnect.feature.registrations.model.ParticipationMode
-import com.example.campusconnect.feature.registrations.model.UserRegistrationStep
 import com.example.campusconnect.feature.registrations.model.QuestionScope
+import com.example.campusconnect.feature.profile.navigateToUserProfile
 import com.example.campusconnect.feature.registrations.ui.flows.UserRegistrationFlow
 
 fun NavGraphBuilder.RegistrationNav(
@@ -47,6 +58,119 @@ fun NavGraphBuilder.RegistrationNav(
             navController = navController,
             viewModel = registrationViewModel,
         )
+    }
+
+    // Existing participant registration entry. Reuse the same host so the
+    // ViewModel initializes through the supported registration flow API.
+    composable(
+        route = "registered_team_portal/{eventId}",
+        arguments = listOf(navArgument("eventId") { type = NavType.IntType }),
+    ) { backStackEntry ->
+        val eventId = backStackEntry.arguments?.getInt("eventId") ?: return@composable
+        val responseViewModel: RegistrationResponsesViewModel = viewModel(
+            viewModelStoreOwner = backStackEntry,
+            factory = RegistrationDependencies.registrationResponsesViewModelFactory,
+        )
+        val teamViewModel: com.example.campusconnect.feature.registrations.viewmodel.TeamPortalViewModel = viewModel(
+            viewModelStoreOwner = backStackEntry,
+            factory = RegistrationDependencies.teamPortalViewModelFactory,
+        )
+        val teamState by teamViewModel.state.collectAsState()
+        val responseList by responseViewModel.listState.collectAsState()
+        var registrationId by remember(backStackEntry) { mutableStateOf<Int?>(null) }
+        var teamMode by remember(backStackEntry) { mutableStateOf(false) }
+        var loadingError by remember(backStackEntry) { mutableStateOf<String?>(null) }
+        var loading by remember(backStackEntry) { mutableStateOf(true) }
+
+        LaunchedEffect(eventId) {
+            RegistrationDependencies.registrationRepository.getRegistration(eventId).fold(
+                onSuccess = { snapshot ->
+                    val id = snapshot.registrationId
+                    if (id == null || snapshot.status != "CONFIRMED") {
+                        loadingError = "Your confirmed registration could not be found."
+                    } else {
+                        registrationId = id
+                        if (snapshot.teamId == null) {
+                            teamMode = false
+                            responseViewModel.loadOwnSoloRegistration(eventId, id)
+                        } else {
+                            teamMode = true
+                            teamViewModel.open(
+                                RegistrationSession(
+                                    eventId = eventId,
+                                    registrationId = id,
+                                    mode = ParticipationMode.CREATE_TEAM,
+                                    teamId = snapshot.teamId,
+                                    progress = UserRegistrationStep.TEAM_PORTAL,
+                                )
+                            )
+                        }
+                    }
+                    loading = false
+                },
+                onFailure = { error ->
+                    loadingError = error.message ?: "Could not load your registration."
+                    loading = false
+                },
+            )
+        }
+
+        when {
+            loading -> androidx.compose.material3.Surface {
+                androidx.compose.foundation.layout.Box(
+                    androidx.compose.ui.Modifier.fillMaxSize(),
+                    contentAlignment = androidx.compose.ui.Alignment.Center
+                ) { androidx.compose.material3.CircularProgressIndicator() }
+            }
+            loadingError != null -> androidx.compose.material3.Surface {
+                androidx.compose.foundation.layout.Column(
+                    androidx.compose.ui.Modifier.fillMaxSize().padding(24.dp),
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                    horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                ) {
+                    androidx.compose.material3.Text(loadingError!!)
+                    androidx.compose.material3.TextButton(onClick = { navController.popBackStack() }) {
+                        androidx.compose.material3.Text("Back to event")
+                    }
+                }
+            }
+            !teamMode && registrationId != null -> RegistrationResponseDetailScreen(
+                eventId = eventId,
+                registrationId = registrationId!!,
+                response = responseList.registrations.firstOrNull(),
+                viewModel = responseViewModel,
+                onBack = { navController.popBackStack() },
+            )
+            teamMode -> TeamPortalScreen(
+                portal = teamState.portal,
+                query = teamState.query,
+                onQueryChange = teamViewModel::onQueryChange,
+                tagFilter = teamState.tagFilter,
+                onTagFilterChange = teamViewModel::onTagFilterChange,
+                requestedTeamIds = teamState.requestedTeamIds,
+                pendingTeamIds = teamState.pendingTeamIds,
+                respondedInviteIds = teamState.respondedInviteIds,
+                pendingInviteIds = teamState.pendingInviteIds,
+                pendingJoinRequestIds = teamState.pendingJoinRequestIds,
+                pendingInviteSendIds = teamState.pendingInviteSendIds,
+                onRequestToJoin = { team -> teamViewModel.requestToJoin(team) },
+                onInviteResponse = { invite, accept -> teamViewModel.respondToInvite(invite, accept) },
+                onJoinRequestResponse = { request, accept -> teamViewModel.respondToJoinRequest(request.requestId, accept) },
+                onInviteCandidate = { candidate -> teamViewModel.inviteParticipant(candidate.registrationId) },
+                onContinueWithTeam = {},
+                onRetry = teamViewModel::refresh,
+                transientError = teamState.transientError,
+                onErrorShown = teamViewModel::consumeError,
+                onBack = { navController.popBackStack() },
+                onExitModule = { navController.popBackStack() },
+                onDeleteTeam = {},
+                onViewProfile = { userId -> navController.navigateToUserProfile(userId) },
+                onViewTeamResponse = {
+                    val id = registrationId
+                    if (id != null) navController.navigate("team_registration_response/$eventId/$id")
+                },
+            )
+        }
     }
 
     composable(
@@ -267,6 +391,33 @@ fun NavGraphBuilder.RegistrationNav(
     }
 
     composable(
+        route = "team_registration_response/{eventId}/{registrationId}",
+        arguments = listOf(
+            navArgument("eventId") { type = NavType.IntType },
+            navArgument("registrationId") { type = NavType.IntType },
+        ),
+    ) { backStackEntry ->
+        val eventId = backStackEntry.arguments?.getInt("eventId") ?: return@composable
+        val registrationId = backStackEntry.arguments?.getInt("registrationId") ?: return@composable
+        val responseViewModel: RegistrationResponsesViewModel = viewModel(
+            viewModelStoreOwner = backStackEntry,
+            factory = RegistrationDependencies.registrationResponsesViewModelFactory,
+        )
+        LaunchedEffect(eventId, registrationId) {
+            responseViewModel.loadOwnTeamRegistration(eventId, registrationId)
+        }
+        val responseState by responseViewModel.listState.collectAsState()
+        RegistrationResponseDetailScreen(
+            eventId = eventId,
+            registrationId = registrationId,
+            response = responseState.registrations.firstOrNull(),
+            viewModel = responseViewModel,
+            onBack = { navController.popBackStack() },
+            loadDetailsOnEnter = false,
+        )
+    }
+
+    composable(
         route = "form_builder/{eventId}",
         arguments = listOf(
             navArgument("eventId") {
@@ -336,8 +487,20 @@ private fun ParticipantRegistrationHost(
     UserRegistrationFlow(
         eventId = eventId,
         onExit = leaveFlow,
+        onRegistrationClosed = {
+            navController.previousBackStackEntry?.savedStateHandle?.set(
+                com.example.campusconnect.feature.map.REGISTRATION_CLOSED_RESULT_KEY,
+                true
+            )
+            leaveFlow()
+        },
         viewModel = viewModel,
         onViewRegistration = { viewModel.resumeSubmission(); leaveFlow() },
+        onViewProfile = { userId -> navController.navigateToUserProfile(userId) },
+        onViewTeamResponse = {
+            val teamRegistrationId = viewModel.state.value.session?.registrationId
+            if (teamRegistrationId != null) navController.navigate("team_registration_response/$eventId/$teamRegistrationId")
+        },
         onBackToEvent = leaveFlow,
     )
 }
@@ -408,3 +571,4 @@ fun NavController.navigateToRegistrationResponses(eventId: Int) {
 fun NavController.navigateToRegistrationResponseDetail(eventId: Int, registrationId: Int) {
     navigate("registration_response_detail/$eventId/$registrationId")
 }
+

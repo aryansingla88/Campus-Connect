@@ -467,7 +467,12 @@ private fun MultiSelectInput(
 private fun FileInput(maxFileBytes: Long, attachment: QuestionAttachment) {
     val context = LocalContext.current
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) attachment.onPicked(readFileInfo(context, uri))
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            attachment.onPicked(readFileInfo(context, uri))
+        }
     }
     val file = attachment.file
 
@@ -477,7 +482,7 @@ private fun FileInput(maxFileBytes: Long, attachment: QuestionAttachment) {
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(FieldShape)
-                .clickable { launcher.launch(arrayOf("*/*")) }
+                .clickable { launcher.launch(arrayOf("application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "image/jpeg", "image/png")) }
                 .drawBehind {
                     drawRoundRect(
                         color = dash,

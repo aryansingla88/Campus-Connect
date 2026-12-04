@@ -1,6 +1,7 @@
 package com.example.campusconnect.feature.map
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
@@ -18,8 +19,15 @@ fun NavGraphBuilder.mapNav(
 ) {
     composable("map") { mapEntry ->
         val currentEntry by navController.currentBackStackEntryAsState()
+        val registrationClosed by mapEntry.savedStateHandle
+            .getStateFlow(REGISTRATION_CLOSED_RESULT_KEY, false)
+            .collectAsState()
 
         MapScreen(
+            showRegistrationClosed = registrationClosed,
+            onDismissRegistrationClosed = {
+                mapEntry.savedStateHandle[REGISTRATION_CLOSED_RESULT_KEY] = false
+            },
             isFeatureActive = currentEntry?.id == mapEntry.id,
 
             // -------------------------------
@@ -82,6 +90,11 @@ fun NavGraphBuilder.mapNav(
             onInAppRegistrationClick = { eventId ->
                 navController.navigate("user_registration/$eventId")
             },
+            onRegisteredTeamPortalClick = { eventId ->
+                navController.navigate("registered_team_portal/$eventId")
+            },
         )
     }
 }
+
+internal const val REGISTRATION_CLOSED_RESULT_KEY = "participant_registration_closed"

@@ -308,6 +308,45 @@ class UserRegistrationServiceValidationTest {
     }
 
     @Test
+    void fileReferenceCannotBeCreatedThroughTheAnswersJsonApi() {
+        User participant = User.builder().id(10).build();
+        authenticate(participant);
+        Event event = Event.builder().id(3).build();
+        EventRegistration registration = EventRegistration.builder().id(19).event(event)
+                .user(participant).status(RegistrationStatus.PENDING).build();
+        RegistrationField field = RegistrationField.builder().id(55).event(event).individual(true)
+                .fieldLabel("Proof document").fieldType("FILE").required(false).build();
+        when(registrationRepository.findById(19)).thenReturn(Optional.of(registration));
+        when(fieldRepository.findByEventIdAndDeletedAtIsNullOrderByFieldOrderAsc(3)).thenReturn(List.of(field));
+        ApiResponse<RegistrationResponse> response = service.saveAnswers(19,
+                request(AnswerType.INDIVIDUAL, List.of(answer(55, "registration-file:19/55/fake.pdf"))));
+
+        assertFalse(response.isSuccess());
+        assertEquals("Upload the file using the registration file upload control.", response.getMessage());
+        verify(answerRepository, never()).save(any());
+    }
+
+    @Test
+    void fileReferenceCannotBeInjectedIntoANonFileQuestion() {
+        User participant = User.builder().id(10).build();
+        authenticate(participant);
+        Event event = Event.builder().id(3).build();
+        EventRegistration registration = EventRegistration.builder().id(19).event(event)
+                .user(participant).status(RegistrationStatus.PENDING).build();
+        RegistrationField field = RegistrationField.builder().id(55).event(event).individual(true)
+                .fieldLabel("Name").fieldType("TEXT").required(false).build();
+        when(registrationRepository.findById(19)).thenReturn(Optional.of(registration));
+        when(fieldRepository.findByEventIdAndDeletedAtIsNullOrderByFieldOrderAsc(3)).thenReturn(List.of(field));
+
+        ApiResponse<RegistrationResponse> response = service.saveAnswers(19,
+                request(AnswerType.INDIVIDUAL, List.of(answer(55, "registration-file:19/55/fake.pdf"))));
+
+        assertFalse(response.isSuccess());
+        assertEquals("File references can only be saved through the file upload endpoint.", response.getMessage());
+        verify(answerRepository, never()).save(any());
+    }
+
+    @Test
     void requiredBlankAnswerIsRejectedBeforeWrites() {
         User participant = User.builder().id(10).build();
         authenticate(participant);

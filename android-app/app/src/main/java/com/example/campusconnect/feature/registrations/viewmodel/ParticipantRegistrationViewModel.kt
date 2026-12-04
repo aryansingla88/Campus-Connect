@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.campusconnect.feature.registrations.domain.repository.RegistrationRepository
 import com.example.campusconnect.feature.registrations.model.ParticipationMode
+import com.example.campusconnect.feature.registrations.model.AttachedFile
 import com.example.campusconnect.feature.registrations.model.RegistrationDraft
 import com.example.campusconnect.feature.registrations.model.RegistrationSession
 import com.example.campusconnect.feature.registrations.model.UserRegistrationStep
@@ -28,8 +29,11 @@ data class ParticipantRegistrationState(
     val step: UserRegistrationStep = UserRegistrationStep.CREATING,
     val create: CreateState = CreateState.Loading,
     val answers: Map<Int, String> = emptyMap(),
+    val files: Map<Int, AttachedFile> = emptyMap(),
+    val fileErrors: Map<Int, String> = emptyMap(),
     val showErrors: Boolean = false,
     val savingDetails: Boolean = false,
+    val deletingTeam: Boolean = false,
     val mode: ParticipationMode? = null,
     val session: RegistrationSession? = null,
     val transientError: String? = null,
@@ -47,6 +51,7 @@ class ParticipantRegistrationViewModel(
     private var initializationJob: Job? = null
     private var answerSaveGeneration = 0L
     private var retryRequested = false
+    private var openChoiceAfterTeamDeletion = false
 
     fun start(eventId: Int) {
         if (_state.value.eventId == eventId && _state.value.create !is CreateState.Failed) return
@@ -68,34 +73,72 @@ class ParticipantRegistrationViewModel(
                     val storedProgress = (if (sameRestoredRegistration) savedStateHandle.get<String>(KEY_PROGRESS) else null)
                         ?.let { runCatching { UserRegistrationStep.valueOf(it) }.getOrNull() }
                         ?: UserRegistrationStep.DETAILS
-                    val restoredProgress = storedProgress.takeIf {
-                        it != UserRegistrationStep.CREATING && (it != UserRegistrationStep.SUBMISSION || sameRestoredRegistration)
-                    } ?: UserRegistrationStep.DETAILS
-                    val restoredMode = (if (sameRestoredRegistration) savedStateHandle.get<String>(KEY_MODE) else null)
+                    val storedMode = (if (sameRestoredRegistration) savedStateHandle.get<String>(KEY_MODE) else null)
                         ?.let { runCatching { ParticipationMode.valueOf(it) }.getOrNull() }
-                        ?.takeIf { (it == ParticipationMode.SOLO && draft.allowSolo) || (it != ParticipationMode.SOLO && draft.allowTeam) }
-                        ?: if (draft.allowTeam) ParticipationMode.CREATE_TEAM else ParticipationMode.SOLO
-                    val teamId = if (sameRestoredRegistration) savedStateHandle.get<Int>(KEY_TEAM_ID) else null
-                    val modeForDraft = restoredMode.takeIf { it == ParticipationMode.SOLO || teamId != null }
-                        ?: ParticipationMode.CREATE_TEAM
-                    val step = if (restoredProgress == UserRegistrationStep.SUBMISSION) restoredProgress
-                    else if (restoredProgress == UserRegistrationStep.TEAM_PORTAL && draft.allowTeam) restoredProgress
-                    else if (draft.allowTeam && restoredProgress == UserRegistrationStep.PARTICIPATION) restoredProgress
-                    else UserRegistrationStep.DETAILS
-                    val session = RegistrationSession(eventId, draft.registrationId, modeForDraft, teamId, step)
+                    // Never trust locally cached mode/team IDs over the current server assignment.
+                    val assignedTeamId = draft.teamId
+                    val restoredMode = when {
+                        assignedTeamId != null && draft.currentUserIsTeamLeader -> ParticipationMode.CREATE_TEAM
+                        assignedTeamId != null -> ParticipationMode.JOIN_TEAM
+                        storedMode == ParticipationMode.SOLO && draft.allowSolo -> ParticipationMode.SOLO
+                        storedMode == ParticipationMode.CREATE_TEAM && draft.allowTeam -> ParticipationMode.CREATE_TEAM
+                        storedMode == ParticipationMode.JOIN_TEAM && draft.allowTeam -> ParticipationMode.JOIN_TEAM
+                        draft.allowTeam -> ParticipationMode.CREATE_TEAM
+                        else -> ParticipationMode.SOLO
+                    }
+                    val step = when {
+                        openChoiceAfterTeamDeletion -> UserRegistrationStep.PARTICIPATION
+                        assignedTeamId != null -> UserRegistrationStep.DETAILS
+                        storedProgress == UserRegistrationStep.SUBMISSION && sameRestoredRegistration -> UserRegistrationStep.SUBMISSION
+                        storedProgress == UserRegistrationStep.TEAM_PORTAL && draft.allowTeam -> UserRegistrationStep.TEAM_PORTAL
+                        draft.allowTeam && storedProgress == UserRegistrationStep.PARTICIPATION -> UserRegistrationStep.PARTICIPATION
+                        else -> UserRegistrationStep.DETAILS
+                    }
+                    val session = RegistrationSession(eventId, draft.registrationId, restoredMode, assignedTeamId, step)
+                    val deletedTeamChoice = openChoiceAfterTeamDeletion
+                    openChoiceAfterTeamDeletion = false
                     savedStateHandle[KEY_REGISTRATION_ID] = draft.registrationId
-                    savedStateHandle[KEY_MODE] = modeForDraft.name
+                    savedStateHandle[KEY_MODE] = restoredMode.name
                     savedStateHandle[KEY_PROGRESS] = step.name
+                    if (assignedTeamId != null) savedStateHandle[KEY_TEAM_ID] = assignedTeamId
+                    else savedStateHandle.remove<Int>(KEY_TEAM_ID)
                     _state.value = ParticipantRegistrationState(
                         eventId = eventId,
                         step = step,
                         create = CreateState.Ready(draft),
                         answers = draft.initialAnswers,
-                        mode = modeForDraft,
+                        mode = if (deletedTeamChoice) null else restoredMode,
                         session = session,
                     )
                 },
                 onFailure = { error -> _state.update { it.copy(create = CreateState.Failed(error.message ?: "Couldn't start your registration.")) } },
+            )
+        }
+    }
+
+    fun deleteAssignedTeamAndRestart(onResult: (Result<Unit>) -> Unit = {}) {
+        val eventId = _state.value.eventId ?: return
+        val draft = (_state.value.create as? CreateState.Ready)?.draft ?: return
+        if (draft.teamId == null || !draft.currentUserIsTeamLeader || _state.value.deletingTeam) return
+        _state.update { it.copy(deletingTeam = true, transientError = null) }
+        viewModelScope.launch {
+            repository.deleteTeamKeepRegistration(eventId).fold(
+                onSuccess = {
+                    repository.createRegistration(eventId).fold(
+                        onSuccess = { refreshed ->
+                            val current = _state.value
+                            val session = RegistrationSession(eventId, refreshed.registrationId, ParticipationMode.CREATE_TEAM, null, UserRegistrationStep.PARTICIPATION)
+                            savedStateHandle.remove<String>(KEY_MODE)
+                            savedStateHandle.remove<Int>(KEY_TEAM_ID)
+                            savedStateHandle[KEY_REGISTRATION_ID] = refreshed.registrationId
+                            savedStateHandle[KEY_PROGRESS] = UserRegistrationStep.PARTICIPATION.name
+                            _state.value = current.copy(step = UserRegistrationStep.PARTICIPATION, create = CreateState.Ready(refreshed), answers = refreshed.initialAnswers, mode = null, session = session, deletingTeam = false, transientError = null)
+                            onResult(Result.success(Unit))
+                        },
+                        onFailure = { error -> _state.update { it.copy(deletingTeam = false, transientError = error.message) }; onResult(Result.failure(error)) },
+                    )
+                },
+                onFailure = { error -> _state.update { it.copy(deletingTeam = false, transientError = error.message) }; onResult(Result.failure(error)) },
             )
         }
     }
@@ -123,12 +166,29 @@ class ParticipantRegistrationViewModel(
 
     fun onAnswerChange(questionId: Int, value: String) = _state.update { it.copy(answers = it.answers + (questionId to value)) }
 
+    fun onFilePicked(questionId: Int, file: AttachedFile) {
+        val question = (_state.value.create as? CreateState.Ready)?.draft?.questions?.firstOrNull { it.backendId == questionId } ?: return
+        val maxBytes = question.validation.maxFileBytes
+        if (file.sizeBytes > maxBytes) {
+            _state.update { it.copy(fileErrors = it.fileErrors + (questionId to "File is too large (max ${maxBytes / (1024 * 1024)} MB).")) }
+            return
+        }
+        _state.update { it.copy(files = it.files + (questionId to file), fileErrors = it.fileErrors - questionId) }
+    }
+
+    fun onFileRemoved(questionId: Int) = _state.update {
+        it.copy(files = it.files - questionId, fileErrors = it.fileErrors - questionId)
+    }
+
     fun submitDetails(onContinueSolo: () -> Unit = {}) {
         val state = _state.value
         val draft = (state.create as? CreateState.Ready)?.draft ?: return
         val session = state.session ?: return
         if (state.savingDetails) return
-        if (draft.questions.any { question -> question.backendId?.let { question.isMissing(state.answers[it]) } ?: question.isRequired }) {
+        if (draft.questions.any { question ->
+                question.backendId?.let { id -> question.isMissing(state.answers[id], state.files.containsKey(id) || state.answers[id].orEmpty().startsWith("registration-file:")) }
+                    ?: question.isRequired
+            }) {
             _state.update { it.copy(showErrors = true) }
             return
         }
@@ -136,7 +196,7 @@ class ParticipantRegistrationViewModel(
         val registrationGeneration = initializationGeneration
         _state.update { it.copy(savingDetails = true, showErrors = false, transientError = null) }
         viewModelScope.launch {
-            repository.saveIndividualAnswers(draft.registrationId, state.answers).fold(
+            repository.saveIndividualAnswers(draft.registrationId, state.answers, state.files).fold(
                 onSuccess = {
                     if (generation != answerSaveGeneration || registrationGeneration != initializationGeneration || _state.value.session != session) return@fold
                     val next = when {
@@ -201,11 +261,16 @@ class ParticipantRegistrationViewModel(
         _state.update { it.copy(step = step, session = session.copy(progress = step)) }
     }
 
+    fun showError(message: String) = _state.update { it.copy(transientError = message) }
+
     fun consumeError() = _state.update { it.copy(transientError = null) }
 
     fun back(): Boolean = when (_state.value.step) {
         UserRegistrationStep.PARTICIPATION -> { setProgress(UserRegistrationStep.DETAILS); true }
-        UserRegistrationStep.TEAM_PORTAL -> { setProgress(UserRegistrationStep.PARTICIPATION); true }
+        UserRegistrationStep.TEAM_PORTAL -> {
+            if (_state.value.session?.teamId != null) false
+            else { setProgress(UserRegistrationStep.PARTICIPATION); true }
+        }
         else -> false
     }
 
