@@ -16,7 +16,17 @@ data class UpdateEventRequest(
 
     val endTime: String? = null,
 
+    val endTimeSpecified: Boolean = false,
+
     val venue: String? = null,
+
+    val clubId: Int? = null,
+
+    val clubSpecified: Boolean = false,
+
+    val hostName: String? = null,
+
+    val categoryId: Int? = null,
 
     val visibilityType: String? = null,
 
@@ -35,10 +45,6 @@ data class UpdateEventRequest(
 
     // TODO: Derived from startTime
     val date: String? = null,
-
-    // TODO: Backend currently uses clubId and does not
-    // allow clubName to be updated directly
-    val clubName: String? = null,
 
     // TODO: Add poster support to backend later
     val isPoster: Boolean? = null,

@@ -101,19 +101,12 @@ fun EventResponse.toEvent(): Event {
     // ---------------------------------------------------------
     // CLUB / HOST
     //
-    // If club exists:
-    //     clubName will later come from cached club data.
+    // If a club exists, its submitted name is returned as clubName.
     //
-    // If no club:
-    //     backend hostName can be used directly.
+    // If there is no club, the creator name is kept separately as creatorName.
     // ---------------------------------------------------------
 
-    val frontendClubName =
-        if (clubId == null) {
-            hostName
-        } else {
-            ""
-        }
+    val frontendClubName = if (clubId != null) hostName.orEmpty() else ""
 
 
     // ---------------------------------------------------------
@@ -140,6 +133,7 @@ fun EventResponse.toEvent(): Event {
 
         // ORGANIZATION
         createdBy = createdBy,
+        creatorName = creatorName.orEmpty(),
         clubName = frontendClubName,
         clubId = clubId,
 
@@ -157,6 +151,7 @@ fun EventResponse.toEvent(): Event {
 
         // CLASSIFICATION
         category = categoryName ?: "",
+        categoryId = categoryId,
 
         // VISIBILITY
         visibilityType = visibilityType ?: "PUBLIC",

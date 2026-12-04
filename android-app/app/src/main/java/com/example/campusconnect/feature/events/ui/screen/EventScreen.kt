@@ -133,12 +133,17 @@ fun EventScreen(
     val mapViewportState = rememberMapViewportState(initialZoom = DEFAULT_ZOOM)
 
     val clubs by viewModel.clubs.collectAsState()
+    val myClubs by viewModel.myClubs.collectAsState()
     val categories by viewModel.categories.collectAsState()
     val eventPreviews by viewModel.eventPreviews.collectAsState()
     val accessUsersByEvent by viewModel.accessUsersByEvent.collectAsState()
     val participantTeams by viewModel.teams.collectAsState()
     val participantSolo by viewModel.soloParticipants.collectAsState()
     val participantsCount by viewModel.participantsCount.collectAsState()
+
+    LaunchedEffect(showDialog) {
+        if (showDialog) viewModel.loadMyClubs()
+    }
 
     val eventMapMarkers = remember(events, activeIndex) {
         events.mapIndexedNotNull { index, event ->
@@ -588,13 +593,12 @@ fun EventScreen(
                         onPosterToggle           = viewModel::updatePosterEnabled,
                         onPosterImagePicked      = viewModel::updatePosterImage,
                         onClubChange             = viewModel::updateClub,
-                        clubOptions = clubs,
+                        clubOptions = myClubs,
                         categoryOptions = categories,
                         onCategoryChange         = { name, id -> viewModel.updateCategory(name, id) },
                         onVisibilityConfigurationChange = viewModel::updateVisibilityConfiguration,
                         onRegistrationTypeChange = viewModel::updateRegistrationType,
                         onRegistrationLinkChange = viewModel::updateRegistrationLink,
-                        onEnableChatToggle       = viewModel::updateEnableChat,
                         onEditLocation = { showDialog = false; isSelectingLocation = true },
                         onDismiss = { wasEditMode = false; viewModel.resetForm(); showDialog = false },
                         onCreate  = { wasEditMode = false; viewModel.createEvent(createdBy = 1) },

@@ -25,6 +25,7 @@ data class Event(
 
     // 🔹 ORGANIZATION
     val createdBy: Int = 0,
+    val creatorName: String = "",
     val clubName: String = "",
     val clubId: Int? = null,
 
@@ -34,6 +35,7 @@ data class Event(
 
     // 🔹 CLASSIFICATION
     val category: String = "",
+    val categoryId: Int? = null,
 
     // 🔹 VISIBILITY
     val visibilityType: String = "PUBLIC",

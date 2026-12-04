@@ -30,6 +30,8 @@ public class EventResponse {
 
     private Integer createdBy;
 
+    private String creatorName;
+
     private Integer clubId;
 
     private String hostName;
