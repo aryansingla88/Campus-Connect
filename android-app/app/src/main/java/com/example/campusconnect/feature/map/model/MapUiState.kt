@@ -31,6 +31,7 @@ data class MapUiState(
     val eventCategories: List<EventFilter> = emptyList(),
     val poiCategories: List<MapFilterOption> = emptyList(),
     val joinedClubs: List<MapFilterOption> = emptyList(),
+    val areFilterOptionsLoaded: Boolean = false,
 
     val isLoading: Boolean = false,
     val isRefreshingMarkers: Boolean = false,

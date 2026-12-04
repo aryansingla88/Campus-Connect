@@ -2,14 +2,29 @@ package com.example.campusconnect.feature.map.ui.components.controls
 
 import android.graphics.Bitmap
 import android.graphics.Canvas as AndroidCanvas
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,10 +32,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
@@ -44,28 +67,43 @@ class CloudTransitionState {
     var isRunning by mutableStateOf(false)
         private set
 
+    var isInitialEntryLoading by mutableStateOf(false)
+        private set
+
     suspend fun runEntry(action: suspend () -> Unit) {
         pendingTransitions += 1
         isRunning = true
 
         try {
             transitionMutex.withLock {
-                // Cover the screen immediately.
-                progress.snapTo(1f)
+                // Slowly cover the map before showing the loading animation.
+                progress.animateTo(
+                    1f,
+                    tween(durationMillis = 1_100, easing = FastOutSlowInEasing)
+                )
 
-                // Wait until the map is ready.
+                // Keep the loading animation visible for at least 2.5 seconds,
+                // even when the initial data is already cached.
+                isInitialEntryLoading = true
+                val loadingStartedAt = SystemClock.elapsedRealtime()
                 action()
+                val remainingLoadingMillis = 2_000L -
+                        (SystemClock.elapsedRealtime() - loadingStartedAt)
+                if (remainingLoadingMillis > 0L) delay(remainingLoadingMillis)
+                isInitialEntryLoading = false
+                delay(700)
 
-                // Smoothly reveal the map.
+                // Reveal the map after the loading artwork has faded away.
                 progress.animateTo(
                     0f,
                     tween(
-                        durationMillis = 1100,
+                        durationMillis = 1_200,
                         easing = FastOutSlowInEasing
                     )
                 )
             }
         } finally {
+            isInitialEntryLoading = false
             pendingTransitions -= 1
             isRunning = pendingTransitions > 0
         }
@@ -210,16 +248,87 @@ fun CloudTransitionOverlay(state: CloudTransitionState) {
     }
     val interactionSource = remember { MutableInteractionSource() }
 
-    Canvas(
-        modifier = Modifier
-            .fillMaxSize()
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = {}
+    Box(Modifier.fillMaxSize()) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    onClick = {}
+                )
+        ) {
+            drawClouds(cloudSprites, clouds, state.progress.value)
+        }
+        AnimatedVisibility(
+            visible = state.isInitialEntryLoading,
+            enter = fadeIn(tween(durationMillis = 650)),
+            exit = fadeOut(tween(durationMillis = 700))
+        ) {
+            CloudLoadingIndicator()
+        }
+    }
+}
+
+@Composable
+private fun CloudLoadingIndicator() {
+    val animation = rememberInfiniteTransition(label = "cloud_loading_animation")
+    val rotation by animation.animateFloat(
+        initialValue = -12f,
+        targetValue = 12f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 900, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "magnifier_rotation"
+    )
+    val bob by animation.animateFloat(
+        initialValue = -5f,
+        targetValue = 5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "magnifier_bob"
+    )
+
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(
+            modifier = Modifier.padding(bottom = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Canvas(Modifier.size(76.dp)) {
+                val lensCenter = Offset(size.width * 0.42f, size.height * 0.38f + bob.dp.toPx())
+                val lensRadius = size.minDimension * 0.27f
+                withTransform({ rotate(rotation, lensCenter) }) {
+                    drawCircle(
+                        color = Color(0xFF6B4B2A),
+                        radius = lensRadius,
+                        center = lensCenter,
+                        style = Stroke(width = 5.dp.toPx())
+                    )
+                    drawLine(
+                        color = Color(0xFF6B4B2A),
+                        start = Offset(lensCenter.x + lensRadius * 0.68f, lensCenter.y + lensRadius * 0.68f),
+                        end = Offset(size.width * 0.88f, size.height * 0.86f + bob.dp.toPx()),
+                        strokeWidth = 7.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.85f),
+                        radius = lensRadius * 0.72f,
+                        center = Offset(lensCenter.x - lensRadius * 0.18f, lensCenter.y - lensRadius * 0.18f)
+                    )
+                }
+            }
+            Text(
+                text = "Loading...",
+                color = Color(0xFF513A24),
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold
             )
-    ) {
-        drawClouds(cloudSprites, clouds, state.progress.value)
+        }
     }
 }
 
