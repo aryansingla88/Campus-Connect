@@ -32,6 +32,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
@@ -53,6 +55,7 @@ fun CommentComposer(
     onDraftChange: (String) -> Unit,
     replyTarget: Comment?,
     onCancelReply: () -> Unit,
+    focusRequester: FocusRequester,
     isSubmitting: Boolean,
     errorMessage: String?,
     onSend: () -> Unit
@@ -111,6 +114,7 @@ fun CommentComposer(
                     onValueChange = onDraftChange,
                     modifier = Modifier
                         .weight(1f)
+                        .focusRequester(focusRequester)
                         .heightIn(min = 40.dp, max = 96.dp)
                         .background(White, RoundedCornerShape(22.dp))
                         .border(1.dp, OrangeBorder, RoundedCornerShape(22.dp))

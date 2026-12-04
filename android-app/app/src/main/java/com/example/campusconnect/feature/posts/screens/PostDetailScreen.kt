@@ -1,6 +1,8 @@
 package com.example.campusconnect.feature.posts.screens
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -21,7 +23,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.campusconnect.core.ui.theme.HintColor
@@ -29,6 +33,7 @@ import com.example.campusconnect.feature.posts.components.CommentCard
 import com.example.campusconnect.feature.posts.components.CommentComposer
 import com.example.campusconnect.feature.posts.components.CommentRowGhost
 import com.example.campusconnect.feature.posts.components.CommentsHeaderGhost
+import com.example.campusconnect.feature.posts.components.FeedWaveBackground
 import com.example.campusconnect.feature.posts.components.PostDetailCard
 import com.example.campusconnect.feature.posts.components.PostDetailCardGhost
 import com.example.campusconnect.feature.posts.components.PostDetailTopBar
@@ -54,7 +59,6 @@ fun PostDetailScreen(
             postId,
             initialPostType,
             onBackClick,
-            onCurrentUserProfileClick,
             onEditPost,
             onUserProfileClick,
             refreshTrigger
@@ -67,13 +71,14 @@ private fun PostDetailContent(
     postId: Int,
     initialPostType: String,
     onBackClick: () -> Unit,
-    onCurrentUserProfileClick: () -> Unit,
     onEditPost: (Int) -> Unit,
     onUserProfileClick: (Int) -> Unit,
     refreshTrigger: Int
 ) {
     val viewModel: PostDetailViewModel = viewModel()
     val coroutineScope = rememberCoroutineScope()
+    val commentFocusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     var post by remember(postId) { mutableStateOf<Post?>(null) }
     var isLoadingPost by remember(postId) { mutableStateOf(true) }
@@ -246,20 +251,25 @@ private fun PostDetailContent(
         }
     }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .imePadding()
-            .navigationBarsPadding()
     ) {
-        PostDetailTopBar(
-            onBackClick = onBackClick,
-            onProfileClick = onCurrentUserProfileClick
-        )
+        FeedWaveBackground()
 
-        LazyColumn(
-            modifier = Modifier.weight(1f)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding()
+                .navigationBarsPadding()
         ) {
+            PostDetailTopBar(
+                onBackClick = onBackClick
+            )
+
+            LazyColumn(
+                modifier = Modifier.weight(1f)
+            ) {
             if (isLoadingPost) {
                 item(key = "post-detail-skeleton") {
                     PostDetailCardGhost(
@@ -358,6 +368,8 @@ private fun PostDetailContent(
                                 if (!isSubmitting) {
                                     replyTarget = it
                                     submissionError = null
+                                    commentFocusRequester.requestFocus()
+                                    keyboardController?.show()
                                 }
                             },
                             onDelete = {
@@ -403,11 +415,12 @@ private fun PostDetailContent(
             }
         }
 
-        if (post != null && postLoadError == null) CommentComposer(
+            if (post != null && postLoadError == null) CommentComposer(
             draft = draft,
             onDraftChange = { draft = it },
             replyTarget = replyTarget,
             onCancelReply = { replyTarget = null },
+            focusRequester = commentFocusRequester,
             isSubmitting = isSubmitting,
             errorMessage = submissionError,
             onSend = {
@@ -441,7 +454,8 @@ private fun PostDetailContent(
                     }
                 }
             }
-        )
+            )
+        }
     }
 
     if (showDeleteConfirmation) {

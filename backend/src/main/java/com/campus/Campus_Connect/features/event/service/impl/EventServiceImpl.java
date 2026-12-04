@@ -8,6 +8,7 @@ import com.campus.Campus_Connect.features.event.dto.request.CreateEventRequest;
 import com.campus.Campus_Connect.features.event.dto.request.UpdateEventRequest;
 import com.campus.Campus_Connect.features.event.dto.response.EventResponse;
 import com.campus.Campus_Connect.features.event.entity.*;
+import com.campus.Campus_Connect.features.event.entity.enums.EventState;
 import com.campus.Campus_Connect.features.event.entity.enums.EventMemberRole;
 import com.campus.Campus_Connect.features.event.mapper.EventMapper;
 import com.campus.Campus_Connect.features.event.repository.EventCategoryRepository;
@@ -65,6 +66,8 @@ public class EventServiceImpl implements EventService {
     @Transactional
     public ApiResponse<List<EventResponse>> getMyEventsAvailableForPost() {
         List<Event> events = findCurrentUserCreatedEvents().stream()
+                .map(this::refreshEventState)
+                .filter(event -> event.getEventState() != EventState.COMPLETED)
                 .filter(event -> event.getVisibilityType() == null)
                 .filter(event -> !postRepository.existsByEventIdAndDeletedAtIsNull(event.getId()))
                 .toList();
