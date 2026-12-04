@@ -563,7 +563,7 @@ private fun EventCard(event: Event) {
                 lineHeight = 24.sp
             )
             Text(
-                text     = "By ${event.clubName.ifBlank { "Campus Club" }}",
+                text     = "By ${if (event.clubId != null) event.clubName.ifBlank { "Campus Club" } else event.creatorName.ifBlank { "Event creator" }}",
                 fontSize = 13.sp,
                 color    = HintColor
             )

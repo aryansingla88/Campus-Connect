@@ -30,7 +30,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.LocationOn
@@ -350,14 +349,19 @@ private fun LabeledDropdown(
                         )
                 ) {
                     options.forEach { opt ->
+                        val isSelected = opt == value
                         DropdownMenuItem(
                             text = {
                                 Text(
                                     text = opt,
                                     fontSize = 14.sp,
-                                    color = Color.Black
+                                    color = if (isSelected) OrangePrimary else Color.Black,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
                                 )
                             },
+                            modifier = Modifier.background(
+                                if (isSelected) OrangeLight else Color.White
+                            ),
                             onClick = {
                                 onSelect(opt)
                                 expanded = false
@@ -437,7 +441,6 @@ fun EventCreateDialog(
     onVisibilityConfigurationChange: (VisibilityApiConfiguration) -> Unit,
     onRegistrationTypeChange: (String) -> Unit,
     onRegistrationLinkChange: (String) -> Unit,
-    onEnableChatToggle: (Boolean) -> Unit,
     onEditLocation: () -> Unit = {},
     onDismiss: () -> Unit,
     onCreate: () -> Unit,
@@ -452,10 +455,8 @@ fun EventCreateDialog(
 
     // Fields locked in edit mode — shown greyed, non-interactive
     val titleLocked        = isEditMode
-    val clubNameLocked     = isEditMode
-    val categoryLocked     = isEditMode
     val registrationLocked = isEditMode
-    val chatLocked         = isEditMode
+    val visibilityLocked   = isEditMode
 
     // ── Validation ────────────────────────────────────────────────────────────
     var submitted by remember { mutableStateOf(false) }
@@ -467,9 +468,11 @@ fun EventCreateDialog(
     val visibilityError = submitted && state.visibilityConfiguration.toSelection() == null
     val linkError        = submitted && state.registrationType == "Link" && state.registrationLink.isBlank()
 
-    // Title / club / category only validated in create mode
+    // Title is editable only during creation; Category is required in both modes.
     val titleError    = submitted && !isEditMode && state.title.isBlank()
-    val categoryError = submitted && !isEditMode && state.category.isBlank()
+    val categoryError = submitted &&
+            (state.category.isBlank() ||
+                    (state.selectedCategoryId == null && categoryOptions.none { it.name == state.category }))
 
     fun validate(): Boolean {
         val baseOk = state.description.isNotBlank() &&
@@ -478,8 +481,10 @@ fun EventCreateDialog(
                 state.startTime.isNotBlank() &&
                 state.visibilityConfiguration.toSelection() != null &&
                 (state.registrationType != "Link" || state.registrationLink.isNotBlank())
-        return if (isEditMode) baseOk
-        else baseOk && state.title.isNotBlank() && state.clubName.isNotBlank() && state.category.isNotBlank()
+        val categoryOk = state.category.isNotBlank() &&
+                (state.selectedCategoryId != null || categoryOptions.any { it.name == state.category })
+        return if (isEditMode) baseOk && categoryOk
+        else baseOk && state.title.isNotBlank() && categoryOk
     }
 
     // ── UI ────────────────────────────────────────────────────────────────────
@@ -725,17 +730,19 @@ fun EventCreateDialog(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             FieldLabel("Date", required = true, hasError = dateError)
-                            OutlinedTextField(
-                                value         = state.date,
-                                onValueChange = {},
-                                readOnly      = true,
-                                placeholder   = { Text("Select date", color = HintColor, fontSize = 13.sp) },
-                                leadingIcon   = { Icon(Icons.Default.DateRange, null, tint = if (dateError) ErrorRed else HintColor, modifier = Modifier.size(20.dp)) },
-                                shape         = RoundedCornerShape(12.dp),
-                                colors        = fieldColors(dateError),
-                                modifier      = Modifier.fillMaxWidth().height(54.dp).clickable { showDatePicker = true },
-                                enabled       = false
-                            )
+                            Box(Modifier.fillMaxWidth().height(54.dp)) {
+                                OutlinedTextField(
+                                    value         = state.date,
+                                    onValueChange = {},
+                                    readOnly      = true,
+                                    placeholder   = { Text("Select date", color = HintColor, fontSize = 13.sp) },
+                                    leadingIcon   = { Icon(Icons.Default.DateRange, null, tint = if (dateError) ErrorRed else HintColor, modifier = Modifier.size(20.dp)) },
+                                    shape         = RoundedCornerShape(12.dp),
+                                    colors        = fieldColors(dateError),
+                                    modifier      = Modifier.fillMaxSize().clickable { showDatePicker = true },
+                                    enabled       = false
+                                )
+                            }
                             if (dateError) Text("This field is required", color = ErrorRed, fontSize = 11.sp, modifier = Modifier.padding(start = 4.dp))
                         }
                         LabeledField(
@@ -782,32 +789,36 @@ fun EventCreateDialog(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             FieldLabel("Start Time", required = true, hasError = startTimeError)
-                            OutlinedTextField(
-                                value         = state.startTime,
-                                onValueChange = {},
-                                readOnly      = true,
-                                placeholder   = { Text("Select start time", color = HintColor, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                leadingIcon   = { Icon(Icons.Default.DateRange, null, tint = if (startTimeError) ErrorRed else HintColor, modifier = Modifier.size(20.dp)) },
-                                shape         = RoundedCornerShape(12.dp),
-                                colors        = fieldColors(startTimeError),
-                                modifier      = Modifier.fillMaxWidth().height(54.dp).clickable { showStartTimePicker = true },
-                                enabled       = false
-                            )
+                            Box(Modifier.fillMaxWidth().height(54.dp)) {
+                                OutlinedTextField(
+                                    value         = state.startTime,
+                                    onValueChange = {},
+                                    readOnly      = true,
+                                    placeholder   = { Text("Select start time", color = HintColor, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                    leadingIcon   = { Icon(Icons.Default.DateRange, null, tint = if (startTimeError) ErrorRed else HintColor, modifier = Modifier.size(20.dp)) },
+                                    shape         = RoundedCornerShape(12.dp),
+                                    colors        = fieldColors(startTimeError),
+                                    modifier      = Modifier.fillMaxSize().clickable { showStartTimePicker = true },
+                                    enabled       = false
+                                )
+                            }
                             if (startTimeError) Text("This field is required", color = ErrorRed, fontSize = 11.sp, modifier = Modifier.padding(start = 4.dp))
                         }
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             FieldLabel("End Time (Optional)")
-                            OutlinedTextField(
-                                value         = state.endTime,
-                                onValueChange = {},
-                                readOnly      = true,
-                                placeholder   = { Text("Select end time", color = HintColor, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                leadingIcon   = { Icon(Icons.Default.DateRange, null, tint = HintColor, modifier = Modifier.size(20.dp)) },
-                                shape         = RoundedCornerShape(12.dp),
-                                colors        = fieldColors(),
-                                modifier      = Modifier.fillMaxWidth().height(54.dp).clickable { showEndTimePicker = true },
-                                enabled       = false
-                            )
+                            Box(Modifier.fillMaxWidth().height(54.dp)) {
+                                OutlinedTextField(
+                                    value         = state.endTime,
+                                    onValueChange = {},
+                                    readOnly      = true,
+                                    placeholder   = { Text("Select end time", color = HintColor, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                    leadingIcon   = { Icon(Icons.Default.DateRange, null, tint = HintColor, modifier = Modifier.size(20.dp)) },
+                                    shape         = RoundedCornerShape(12.dp),
+                                    colors        = fieldColors(),
+                                    modifier      = Modifier.fillMaxSize().clickable { showEndTimePicker = true },
+                                    enabled       = false
+                                )
+                            }
                         }
                     }
 
@@ -819,16 +830,11 @@ fun EventCreateDialog(
                         LabeledDropdown(
                             label = "Club Name",
                             required = false,
-                            locked = clubNameLocked,
                             value = state.clubName,
-                            placeholder = "Select Club",
-                            options = if (state.clubName.isNotBlank()) {
-                                listOf("Unselect") + clubOptions.map { it.name }
-                            } else {
-                                clubOptions.map { it.name }
-                            },
+                            placeholder = "No club",
+                            options = listOf("No club") + clubOptions.map { it.name },
                             onSelect = { selectedName ->
-                                if (selectedName == "Unselect") {
+                                if (selectedName == "No club") {
                                     onClubChange("", null)
                                 } else {
                                     val selectedClub = clubOptions.find {
@@ -847,9 +853,8 @@ fun EventCreateDialog(
 
                         LabeledDropdown(
                             label = "Category",
-                            required = !isEditMode,
+                            required = true,
                             hasError = categoryError,
-                            locked = categoryLocked,
                             value = state.category,
                             placeholder = "Select Category",
                             options = if (state.category.isNotBlank()) {
@@ -881,45 +886,84 @@ fun EventCreateDialog(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        FieldLabel("Visibility", required = true, hasError = visibilityError)
+                        FieldLabel(
+                            "Visibility",
+                            required = true,
+                            hasError = visibilityError,
+                            locked = visibilityLocked
+                        )
 
                         val scopeLabel = state.visibilityConfiguration.scope?.label ?: "Choose visibility"
                         val valueLabel = state.visibilityConfiguration.value?.let { " · $it" }.orEmpty()
-                        val pillShape = RoundedCornerShape(16.dp)
+                        val fieldShape = RoundedCornerShape(12.dp)
 
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(48.dp)
-                                .clip(pillShape)
-                                .background(if (visibilityError) ErrorBg else OrangeLight, pillShape)
-                                .border(1.dp, if (visibilityError) ErrorBorder else OrangeBorder, pillShape)
-                                .clickable { showVisibilityDialog = true }
+                                .height(54.dp)
+                                .clip(fieldShape)
+                                .background(
+                                    when {
+                                        visibilityError -> ErrorBg
+                                        visibilityLocked -> LockedBg
+                                        else -> Color.White
+                                    },
+                                    fieldShape
+                                )
+                                .border(
+                                    1.dp,
+                                    when {
+                                        visibilityError -> ErrorBorder
+                                        visibilityLocked -> LockedBorder
+                                        else -> OrangeBorder
+                                    },
+                                    fieldShape
+                                )
+                                .clickable(enabled = !visibilityLocked) {
+                                    showVisibilityDialog = true
+                                }
                                 .padding(horizontal = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
                                 Icons.Default.Public,
                                 contentDescription = null,
-                                tint = if (visibilityError) ErrorRed else OrangePrimary,
+                                tint = when {
+                                    visibilityError -> ErrorRed
+                                    visibilityLocked -> LockedText
+                                    else -> OrangePrimary
+                                },
                                 modifier = Modifier.size(22.dp)
                             )
                             Spacer(Modifier.width(12.dp))
                             Text(
                                 text = scopeLabel + valueLabel,
-                                color = if (visibilityError) ErrorRed else OrangePrimary,
-                                fontWeight = FontWeight.Bold,
+                                color = when {
+                                    visibilityError -> ErrorRed
+                                    visibilityLocked -> LockedText
+                                    else -> LabelColor
+                                },
+                                fontWeight = FontWeight.Medium,
                                 fontSize = 14.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
-                            Icon(
-                                Icons.Default.ArrowDropDown,
-                                contentDescription = null,
-                                tint = if (visibilityError) ErrorRed else OrangePrimary,
-                                modifier = Modifier.size(28.dp)
-                            )
+                            if (visibilityLocked) {
+                                Icon(
+                                    Icons.Default.Lock,
+                                    contentDescription = "Locked in edit mode",
+                                    tint = LockedText,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            } else {
+                                Icon(
+                                    Icons.Default.ArrowDropDown,
+                                    contentDescription = null,
+                                    tint = if (visibilityError) ErrorRed else OrangePrimary,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                            }
                         }
 
                         if (visibilityError) {
@@ -932,31 +976,19 @@ fun EventCreateDialog(
                         }
                     }
 
-                    // ── REGISTRATION + ENABLE CHAT ────────────────────────────
-                    Row(
+                    // ── REGISTRATION ──────────────────────────────────────────
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment     = Alignment.Bottom
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            FieldLabel("Registration", locked = registrationLocked)
-                            ThreeSegmentToggle(
-                                selected = state.registrationType,
-                                options  = listOf("In-App", "Link", "No"),
-                                onSelect = onRegistrationTypeChange,
-                                locked   = registrationLocked,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            FieldLabel("Enable Chat?", locked = chatLocked)
-                            YesNoToggle(
-                                value    = state.enableChat,
-                                onToggle = onEnableChatToggle,
-                                locked   = chatLocked,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
+                        FieldLabel("Registration", locked = registrationLocked)
+                        ThreeSegmentToggle(
+                            selected = state.registrationType,
+                            options  = listOf("In-App", "Link", "No"),
+                            onSelect = onRegistrationTypeChange,
+                            locked   = registrationLocked,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
 
                     // ── REGISTRATION LINK ─────────────────────────────────────

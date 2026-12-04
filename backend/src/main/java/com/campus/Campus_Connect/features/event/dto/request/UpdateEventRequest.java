@@ -34,9 +34,17 @@ public class UpdateEventRequest {
     private Instant startTime;
     private Instant endTime;
 
+    /** Distinguishes clearing an optional end time from omitting it. */
+    private Boolean endTimeSpecified;
+
     private Integer clubId;
 
+    /** Distinguishes an intentional club removal from an omitted club value. */
+    private Boolean clubSpecified;
+
     private String hostName;
+
+    private Integer categoryId;
 
     private String venue;
 
