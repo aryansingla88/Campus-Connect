@@ -9,27 +9,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.example.campusconnect.core.ui.theme.OrangePrimary
-import com.example.campusconnect.core.ui.theme.White
 
 @Composable
 fun PostDetailTopBar(
-    onBackClick: () -> Unit,
-    onProfileClick: () -> Unit
+    onBackClick: () -> Unit
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = OrangePrimary
+        color = Color.Transparent
     ) {
         Row(
             modifier = Modifier
@@ -44,25 +40,8 @@ fun PostDetailTopBar(
                 Icon(
                     imageVector = Icons.Outlined.ArrowBack,
                     contentDescription = "Back",
-                    tint = White
+                    tint = Color(0xFF30343B)
                 )
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = {}) {
-                    Icon(
-                        imageVector = Icons.Outlined.Search,
-                        contentDescription = "Search (coming soon)",
-                        tint = White
-                    )
-                }
-                IconButton(onClick = onProfileClick) {
-                    Icon(
-                        imageVector = Icons.Outlined.AccountCircle,
-                        contentDescription = "Open your profile",
-                        tint = White
-                    )
-                }
             }
         }
     }
