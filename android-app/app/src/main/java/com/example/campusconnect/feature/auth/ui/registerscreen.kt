@@ -8,7 +8,9 @@ import android.util.Log
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,9 +20,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -29,6 +35,14 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.PersonOutline
+import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.People
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -53,18 +67,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.window.Popup
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.campusconnect.R
@@ -105,10 +127,10 @@ private val registerFieldShape = RoundedCornerShape(16.dp)
 
 @Composable
 private fun registerFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedContainerColor = Color(0xFFF5F6FA),
-    unfocusedContainerColor = Color(0xFFF5F6FA),
-    focusedBorderColor = Color.Transparent,
-    unfocusedBorderColor = Color.Transparent,
+    focusedContainerColor = Color(0xFFF7F8FB),
+    unfocusedContainerColor = Color(0xFFF7F8FB),
+    focusedBorderColor = Color(0xFFCDD2DE),
+    unfocusedBorderColor = Color(0xFFD5D9E2),
     focusedTextColor = Color.Black,
     unfocusedTextColor = Color.Black,
     disabledContainerColor = Color(0xFFECEFF3),
@@ -224,13 +246,12 @@ fun RegisterScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp),
+                .imePadding()
+                .padding(horizontal = 24.dp)
+                .padding(top = 40.dp, bottom = 24.dp),
 
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-
-            Spacer(modifier = Modifier.height(40.dp))
 
             // ---- White rounded card, matching the login screen ----
             Card(
@@ -238,57 +259,107 @@ fun RegisterScreen(
                 colors = CardDefaults.cardColors(containerColor = Color.White),
                 elevation = CardDefaults.cardElevation(defaultElevation = 12.dp),
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .fillMaxSize()
                     .shadow(12.dp, RoundedCornerShape(28.dp))
             ) {
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 32.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    modifier = Modifier.fillMaxSize()
                 ) {
 
-                    Text(
-                        text = "Register",
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF1A1A1A),
-                        textAlign = TextAlign.Center
-                    )
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Canvas(modifier = Modifier.fillMaxWidth().height(120.dp)) {
+                            val topWave = Path().apply {
+                                moveTo(size.width * 0.54f, 0f)
+                                cubicTo(size.width * 0.68f, size.height * 0.03f, size.width * 0.78f, size.height * 0.14f, size.width, size.height * 0.18f)
+                                lineTo(size.width, 0f)
+                                close()
+                            }
+                            drawPath(topWave, Color(0xFFFFD9C6).copy(alpha = 0.48f))
+                            val lowerWave = Path().apply {
+                                moveTo(size.width * 0.58f, 0f)
+                                cubicTo(size.width * 0.70f, size.height * 0.09f, size.width * 0.79f, size.height * 0.34f, size.width, size.height * 0.40f)
+                                lineTo(size.width, size.height * 0.50f)
+                                cubicTo(size.width * 0.80f, size.height * 0.44f, size.width * 0.72f, size.height * 0.20f, size.width * 0.52f, 0f)
+                                close()
+                            }
+                            drawPath(lowerWave, Color(0xFFFFE9DF).copy(alpha = 0.68f))
+                        }
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .background(Color(0xFFFFE3D4), RoundedCornerShape(16.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Outlined.School, contentDescription = null, tint = Color(0xFFE95B0C), modifier = Modifier.size(27.dp))
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "Register",
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF182235),
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "Create your Campus Connect account",
+                                fontSize = 14.sp,
+                                color = Color(0xFF626B7D),
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
 
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    Text(
-                        text = "Create your Campus Connect account",
-                        fontSize = 13.sp,
-                        color = Color.Gray,
-                        textAlign = TextAlign.Center
-                    )
-
-                    Spacer(modifier = Modifier.height(24.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .clipToBounds()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Spacer(modifier = Modifier.height(8.dp))
 
                     //RegisterTextField is a user defined function defined below
                     // Institutional identity is the first step.
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(56.dp)
+                            .clip(registerFieldShape)
+                            .background(Color(0xFFFFFCFA))
+                            .border(1.dp, Color(0xFFFF7A3D), registerFieldShape)
+                            .padding(horizontal = 14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        OutlinedTextField(
+                        Icon(Icons.Outlined.Email, contentDescription = null, tint = Color(0xFF566074), modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(12.dp))
+                        BasicTextField(
                             value = rollNumber,
                             onValueChange = viewModel::onRollNumberChange,
-                            placeholder = { Text("Email (Roll No.)", color = Color.Gray) },
-                            leadingIcon = {
-                                Icon(Icons.Default.Person, contentDescription = null, tint = Color.Gray)
-                            },
+                            modifier = Modifier.weight(1f),
+                            enabled = !emailVerified,
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                            shape = registerFieldShape,
-                            colors = registerFieldColors(),
-                            modifier = Modifier.weight(1f),
-                            enabled = !emailVerified
+                            textStyle = TextStyle(fontSize = 16.sp, color = Color(0xFF273044)),
+                            decorationBox = { innerTextField ->
+                                Box(contentAlignment = Alignment.CenterStart) {
+                                    if (rollNumber.isEmpty()) Text("Email (Roll No.)", color = Color(0xFF687286), fontSize = 16.sp)
+                                    innerTextField()
+                                }
+                            }
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("@nitkkr.ac.in", color = Color(0xFF616161), fontSize = 12.sp)
+                        Box(Modifier.width(1.dp).height(36.dp).background(Color(0xFFD8DCE4)))
+                        Text("@nitkkr.ac.in", color = Color(0xFF273044), fontSize = 13.sp, modifier = Modifier.padding(horizontal = 10.dp))
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))
@@ -296,15 +367,10 @@ fun RegisterScreen(
                     if (!emailVerified) {
                         // Original Verify Email interaction: tapping with an empty
                         // institutional email shakes the label instead of doing nothing.
-                        Text(
-                            text = "Verify Email",
-                            color = Color(0xFFFF7A3D),
-                            fontSize = 12.sp,
+                        Row(
                             modifier = Modifier
                                 .align(Alignment.CenterHorizontally)
-                                .graphicsLayer {
-                                    translationX = shakeOffset.value
-                                }
+                                .graphicsLayer { translationX = shakeOffset.value }
                                 .clickable {
                                     Log.d("GOOGLE_FLOW", "Verify Email clicked")
                                     if (rollNumber.isBlank()) {
@@ -320,8 +386,13 @@ fun RegisterScreen(
                                     Log.d("GOOGLE_FLOW", "2. Institutional email entered, calling ViewModel")
                                     viewModel.verifyGoogleEmail(context)
                                 }
-                                .padding(top = 6.dp)
-                        )
+                                .padding(top = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Outlined.Info, contentDescription = null, tint = Color(0xFFFF6B35), modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Verify Email", color = Color(0xFFFF6B35), fontSize = 14.sp)
+                        }
                     } else {
                         Text(
                             text = "✓ $rollNumber@nitkkr.ac.in verified",
@@ -337,25 +408,25 @@ fun RegisterScreen(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(22.dp))
-
-                    Box(
-                        modifier = Modifier.fillMaxWidth().height(1.dp)
-                            .background(Color(0xFFE0E0E0))
-                    )
-                    Text(
-                        text = if (emailVerified) "Account Details" else "Account Details  ·  Verify email to unlock",
-                        color = if (emailVerified) Color(0xFF333333) else Color(0xFF9AA1AA),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
-                    )
+                    Spacer(modifier = Modifier.height(20.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f).height(1.dp).background(Color(0xFFD7DBE3)))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = if (emailVerified) "Account Details" else "Account Details  ·  Verify email to unlock",
+                            color = Color(0xFF7A8292), fontSize = 12.sp, fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Box(Modifier.weight(1f).height(1.dp).background(Color(0xFFD7DBE3)))
+                    }
+                    Spacer(Modifier.height(18.dp))
 
                     RegisterTextField(
                         value = username,
                         placeholder = "Username",
                         onValueChange = viewModel::onUsernameChange,
-                        enabled = emailVerified
+                        enabled = emailVerified,
+                        leadingIcon = Icons.Outlined.PersonOutline
                     )
 
                     Spacer(modifier = Modifier.height(14.dp))
@@ -387,7 +458,8 @@ fun RegisterScreen(
                             value = realName,
                             placeholder = "Real Name",
                             onValueChange = viewModel::onRealNameChange,
-                            enabled = emailVerified
+                            enabled = emailVerified,
+                            leadingIcon = Icons.Outlined.Badge
                         )
 
                         Spacer(modifier = Modifier.height(14.dp))
@@ -401,7 +473,8 @@ fun RegisterScreen(
                                     (it.programName ?: it.degree) == selectedName
                                 }?.let(viewModel::onCourseChange)
                             },
-                            enabled = emailVerified
+                            enabled = emailVerified,
+                            leadingIcon = Icons.Outlined.School
                         )
 
                         Spacer(modifier = Modifier.height(14.dp))
@@ -411,7 +484,8 @@ fun RegisterScreen(
                             placeholder = "Select Admission Year",
                             options = listOf("2026", "2025", "2024", "2023"),
                             onSelected = viewModel::onAdmissionYearChange,
-                            enabled = emailVerified
+                            enabled = emailVerified,
+                            leadingIcon = Icons.Outlined.CalendarMonth
                         )
 
                         Spacer(modifier = Modifier.height(14.dp))
@@ -421,7 +495,8 @@ fun RegisterScreen(
                             placeholder = "Select Gender",
                             options = listOf("Male", "Female", "Others"),
                             onSelected = viewModel::onGenderChange,
-                            enabled = emailVerified
+                            enabled = emailVerified,
+                            leadingIcon = Icons.Outlined.People
                         )
 
                         Spacer(modifier = Modifier.height(14.dp))
@@ -434,7 +509,18 @@ fun RegisterScreen(
                     }
 
                     Spacer(modifier = Modifier.height(24.dp))
+                        }
 
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color.White)
+                            .padding(horizontal = 24.dp)
+                            .padding(top = 8.dp, bottom = 20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
                     Button(
                         onClick = {
                             viewModel.register()
@@ -443,35 +529,54 @@ fun RegisterScreen(
 
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp),
+                            .height(48.dp),
 
-                        shape = RoundedCornerShape(26.dp),
+                        shape = RoundedCornerShape(22.dp),
+                        contentPadding = PaddingValues(0.dp),
 
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFFF6B35)
+                            containerColor = Color.Transparent,
+                            disabledContainerColor = Color(0xFFE5E5E5)
                         )
                     ) {
-
-                        Text(
-                            text = "Register",
-                            color = Color.White,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Medium
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    brush = if (emailVerified) {
+                                        Brush.horizontalGradient(
+                                            listOf(Color(0xFFFF7A1A), Color(0xFFFF6500))
+                                        )
+                                    } else {
+                                        Brush.horizontalGradient(
+                                            listOf(Color(0xFFE5E5E5), Color(0xFFE5E5E5))
+                                        )
+                                    },
+                                    shape = RoundedCornerShape(22.dp)
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Register",
+                                color = Color.White,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
                     Row {
                         Text(
                             text = "Already have an account? ",
                             color = Color(0xFF444444),
-                            fontSize = 14.sp
+                            fontSize = 12.sp
                         )
                         Text(
                             text = "Login",
                             color = Color(0xFFFF6B35),
-                            fontSize = 14.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             /*
                             we can make any text clickable by using modifier
@@ -481,10 +586,9 @@ fun RegisterScreen(
                             }
                         )
                     }
+                    }
                 }
             }
-
-            Spacer(modifier = Modifier.height(40.dp))
         }
     }
 }
@@ -496,7 +600,8 @@ fun RegisterTextField(
     value: String,
     placeholder: String,
     onValueChange: (String) -> Unit,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    leadingIcon: ImageVector? = null
 ) {
 
     OutlinedTextField(
@@ -509,6 +614,10 @@ fun RegisterTextField(
                 text = placeholder,
                 color = if (enabled) Color.Gray else Color(0xFFAAB1BA)
             )
+        },
+
+        leadingIcon = leadingIcon?.let { icon ->
+            { Icon(icon, contentDescription = null, tint = if (enabled) Color(0xFF566074) else Color(0xFFADB4BD)) }
         },
 
         singleLine = true,
@@ -553,7 +662,7 @@ fun RegisterPasswordField(
 
         leadingIcon = {
             Icon(
-                imageVector = Icons.Default.Lock,
+                imageVector = Icons.Outlined.Lock,
                 contentDescription = null,
                 tint = if (enabled) Color.Gray else Color(0xFFADB4BD)
             )
@@ -664,7 +773,8 @@ fun DropdownField(
     options: List<String>,
 
     onSelected: (String) -> Unit,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    leadingIcon: ImageVector? = null
 ) {
 
     var expanded by remember {
@@ -695,6 +805,10 @@ fun DropdownField(
                     placeholder,
                     color = if (enabled) Color.Gray else Color(0xFFAAB1BA)
                 )
+            },
+
+            leadingIcon = leadingIcon?.let { icon ->
+                { Icon(icon, contentDescription = null, tint = if (enabled) Color(0xFF566074) else Color(0xFFADB4BD)) }
             },
 
             trailingIcon = {

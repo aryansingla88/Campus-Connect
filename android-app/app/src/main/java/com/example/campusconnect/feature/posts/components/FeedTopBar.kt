@@ -151,6 +151,7 @@ fun FeedSearchBar(
     query: String,
     onQueryChange: (String) -> Unit,
     onBack: () -> Unit,
+    placeholder: String = "Search posts",
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -189,7 +190,7 @@ fun FeedSearchBar(
                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color(0xFF202124)),
                     decorationBox = { inner ->
                         if (query.isEmpty()) {
-                            Text("Search posts", color = HintColor, style = MaterialTheme.typography.bodyLarge)
+                             Text(placeholder, color = HintColor, style = MaterialTheme.typography.bodyLarge)
                         }
                         inner()
                     }
