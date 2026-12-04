@@ -19,6 +19,8 @@ import com.campus.Campus_Connect.features.post.dto.response.EventPostResponse;
 import com.campus.Campus_Connect.features.post.entity.*;
 import com.campus.Campus_Connect.features.event.entity.Event;
 import com.campus.Campus_Connect.features.event.entity.EventCategory;
+import com.campus.Campus_Connect.features.event.entity.enums.EventState;
+import com.campus.Campus_Connect.features.event.mapper.EventMapper;
 import com.campus.Campus_Connect.features.event.repository.EventCategoryRepository;
 import com.campus.Campus_Connect.features.club.repository.ClubRepository;
 import com.campus.Campus_Connect.features.post.exception.PostNotFoundException;
@@ -64,6 +66,8 @@ public class PostServiceImpl implements PostService {
     private final PostVoteRepository postVoteRepository;
 
     private final EventCategoryRepository eventCategoryRepository;
+
+    private final EventMapper eventMapper;
 
     private final ClubRepository clubRepository;
 
@@ -308,6 +312,9 @@ public class PostServiceImpl implements PostService {
             }
             if (!selectedEvent.getCreator().getId().equals(SecurityUtils.getCurrentUserId())) {
                 throw new ForbiddenException("You can only publish an event post for an event you created.");
+            }
+            if (eventMapper.resolveEventState(selectedEvent) == EventState.COMPLETED) {
+                throw new BadRequestException("Completed events cannot be posted.");
             }
             validateNullVisibilityEventAssociation(selectedEvent);
             if (postRepository.existsByEventIdAndDeletedAtIsNull(selectedEvent.getId())) {

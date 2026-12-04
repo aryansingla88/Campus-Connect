@@ -162,7 +162,7 @@ fun GeneralFeedScreen(
     Scaffold(
         containerColor = FeedWarmSurfaceColor,
         floatingActionButton = {
-            if (profileUserId == null) {
+            if (profileUserId == null && !showSearch) {
                 GradientCreatePostFab(onClick = {
                     when (selectedTab) {
                         2 -> showCustomVisibilityDialog = true
@@ -173,7 +173,9 @@ fun GeneralFeedScreen(
             }
         },
         bottomBar = {
-            FloatingFeedTabBar(selectedTab = selectedTab, onTabSelected = { closeSearch(); selectedTab = it })
+            if (!showSearch) {
+                FloatingFeedTabBar(selectedTab = selectedTab, onTabSelected = { closeSearch(); selectedTab = it })
+            }
         }
     ) { padding ->
         val pullRefreshState = rememberPullRefreshState(isPullRefreshing, {
@@ -188,17 +190,27 @@ fun GeneralFeedScreen(
             FeedWaveBackground()
             androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(padding)) {
                 if (showSearch) {
-                    FeedSearchBar(query = searchQuery, onQueryChange = { searchQuery = it }, onBack = ::closeSearch)
+                    FeedSearchBar(
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                        onBack = ::closeSearch,
+                        placeholder = when (selectedTab) {
+                            1 -> "Search events"
+                            2 -> "Search custom posts"
+                            else -> "Search general posts"
+                        }
+                    )
+                } else {
+                    FeedTopBar(
+                        onSearchClick = { showSearch = true },
+                        onBackClick = onBackClick.takeIf { profileUserId != null },
+                        showSearchButton = true,
+                        currentUserId = currentUserId,
+                        currentUserDisplayName = uiState.currentUserDisplayName,
+                        currentUserAvatarUrl = uiState.currentUserAvatarUrl,
+                        onCurrentUserClick = { currentUserId?.let(onUserProfileClick) }
+                    )
                 }
-                FeedTopBar(
-                    onSearchClick = { showSearch = true },
-                    onBackClick = onBackClick.takeIf { profileUserId != null },
-                    showSearchButton = !showSearch,
-                    currentUserId = currentUserId,
-                    currentUserDisplayName = uiState.currentUserDisplayName,
-                    currentUserAvatarUrl = uiState.currentUserAvatarUrl,
-                    onCurrentUserClick = { currentUserId?.let(onUserProfileClick) }
-                )
 
                 val options = when (selectedTab) {
                         1 -> uiState.eventCategories.map { category ->
@@ -228,7 +240,7 @@ fun GeneralFeedScreen(
                         else -> selectedTopicId
                 }
                 AnimatedVisibility(
-                    visible = topicRowVisible,
+                    visible = topicRowVisible && !showSearch,
                     enter = expandVertically() + fadeIn(),
                     exit = shrinkVertically() + fadeOut()
                 ) {

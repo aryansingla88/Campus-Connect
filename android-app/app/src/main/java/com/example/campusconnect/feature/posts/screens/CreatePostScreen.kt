@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -250,6 +251,88 @@ fun CreatePostScreen(
                             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
                         )
                     }
+                }
+            }
+        },
+        bottomBar = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFFFFFAF6))
+                    .imePadding()
+                    .padding(horizontal = 18.dp)
+                    .padding(top = 10.dp, bottom = 12.dp)
+            ) {
+                Button(
+                    shape = RoundedCornerShape(32.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = OrangePrimary,
+                        contentColor = White
+                    ),
+                    onClick = {
+                        errorMessage = when {
+                            eventPostMode && selectedEvent == null -> "Select an event to publish."
+                            eventPostMode && body.isBlank() -> "Add a description for this event post."
+                            eventPostMode && selectedEventCategoryId == null -> "Select an event category."
+                            eventPostMode -> null
+                            editPostId == null && title.isBlank() -> "Title is required."
+                            body.isBlank() -> "Body is required."
+                            selectedTags.isEmpty() -> "Select at least one tag."
+                            else -> null
+                        }
+
+                        if (errorMessage != null) return@Button
+
+                        isLoading = true
+                        scope.launch {
+                            val selected = tags.filter { selectedTags.contains(it.id) }
+
+                            val result = if (editPostId != null) {
+                                viewModel.updatePost(
+                                    postId = editPostId,
+                                    body = body.trim(),
+                                    tags = selected,
+                                    image = imageUri,
+                                    eventCategoryId = if (eventPostMode) selectedEventCategoryId else null,
+                                    removeImage = eventPostMode && removeExistingImage && imageUri == null
+                                )
+                            } else if (eventPostMode) {
+                                val event = selectedEvent!!
+                                viewModel.createPost(
+                                    title = event.title,
+                                    body = body.trim(),
+                                    tags = emptyList(),
+                                    image = imageUri,
+                                    eventId = event.id,
+                                    eventCategoryId = selectedEventCategoryId,
+                                    visibilityConfiguration = visibilityConfiguration
+                                )
+                            } else {
+                                viewModel.createPost(
+                                    title = title.trim(),
+                                    body = body.trim(),
+                                    tags = selected,
+                                    image = imageUri,
+                                    visibilityConfiguration = visibilityConfiguration
+                                )
+                            }
+                            result.onSuccess {
+                                onPostCreated()
+                            }.onFailure {
+                                errorMessage = it.message ?: if (eventPostMode) "Failed to publish this event." else "Failed to create post."
+                                snackbarHostState.showSnackbar(errorMessage!!)
+                            }
+                            isLoading = false
+                        }
+                    },
+                    enabled = !isLoading && !isLoadingPost && (editPostId == null || existingPost?.canDelete == true),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(58.dp)
+                ) {
+                    Icon(Icons.Outlined.Send, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(when { isLoading -> if (editPostId == null) "Creating..." else "Saving..."; isLoadingPost -> "Loading..."; editPostId != null -> "Save Changes"; else -> "Create Post" })
                 }
             }
         },
@@ -628,78 +711,6 @@ fun CreatePostScreen(
 
             errorMessage?.let {
                 Text(it, color = ErrorRed)
-            }
-
-            Button(
-                shape = RoundedCornerShape(32.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = OrangePrimary,
-                    contentColor = White
-                ),
-                onClick = {
-                    errorMessage = when {
-                        eventPostMode && selectedEvent == null -> "Select an event to publish."
-                        eventPostMode && body.isBlank() -> "Add a description for this event post."
-                        eventPostMode && selectedEventCategoryId == null -> "Select an event category."
-                        eventPostMode -> null
-                        editPostId == null && title.isBlank() -> "Title is required."
-                        body.isBlank() -> "Body is required."
-                        selectedTags.isEmpty() -> "Select at least one tag."
-                        else -> null
-                    }
-
-                    if (errorMessage != null) return@Button
-
-                    isLoading = true
-                    scope.launch {
-                        val selected = tags.filter { selectedTags.contains(it.id) }
-
-                        val result = if (editPostId != null) {
-                            viewModel.updatePost(
-                                postId = editPostId,
-                                body = body.trim(),
-                                tags = selected,
-                                image = imageUri,
-                                eventCategoryId = if (eventPostMode) selectedEventCategoryId else null,
-                                removeImage = eventPostMode && removeExistingImage && imageUri == null
-                            )
-                        } else if (eventPostMode) {
-                            val event = selectedEvent!!
-                            viewModel.createPost(
-                                title = event.title,
-                                body = body.trim(),
-                                tags = emptyList(),
-                                image = imageUri,
-                                eventId = event.id,
-                                eventCategoryId = selectedEventCategoryId,
-                                visibilityConfiguration = visibilityConfiguration
-                            )
-                        } else {
-                            viewModel.createPost(
-                                title = title.trim(),
-                                body = body.trim(),
-                                tags = selected,
-                                image = imageUri,
-                                visibilityConfiguration = visibilityConfiguration
-                            )
-                        }
-                        result.onSuccess {
-                            onPostCreated()
-                        }.onFailure {
-                            errorMessage = it.message ?: if (eventPostMode) "Failed to publish this event." else "Failed to create post."
-                            snackbarHostState.showSnackbar(errorMessage!!)
-                        }
-                        isLoading = false
-                    }
-                },
-                enabled = !isLoading && !isLoadingPost && (editPostId == null || existingPost?.canDelete == true),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(58.dp)
-            ) {
-                Icon(Icons.Outlined.Send, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(10.dp))
-                Text(when { isLoading -> if (editPostId == null) "Creating..." else "Saving..."; isLoadingPost -> "Loading..."; editPostId != null -> "Save Changes"; else -> "Create Post" })
             }
 
         }
