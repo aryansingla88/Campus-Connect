@@ -6,6 +6,7 @@ import com.example.campusconnect.feature.registrations.model.RegistrationQuestio
 import com.example.campusconnect.feature.registrations.model.RegistrationSettings
 import com.example.campusconnect.feature.registrations.model.RegistrationSnapshot
 import com.example.campusconnect.feature.registrations.model.QuestionScope
+import com.example.campusconnect.feature.registrations.model.AttachedFile
 
 /** Registration setup, lifecycle and participant draft access. */
 interface RegistrationRepository {
@@ -22,6 +23,8 @@ interface RegistrationRepository {
     /** POST initialization is idempotent for an existing editable draft, then loads its form and saved answers. */
     suspend fun createRegistration(eventId: Int): Result<RegistrationDraft>
     suspend fun getRegistration(eventId: Int): Result<RegistrationSnapshot>
-    suspend fun saveIndividualAnswers(registrationId: Int, answers: Map<Int, String>): Result<Unit>
+    suspend fun saveIndividualAnswers(registrationId: Int, answers: Map<Int, String>, files: Map<Int, AttachedFile> = emptyMap()): Result<Unit>
     suspend fun cancelRegistration(eventId: Int): Result<Unit>
+    /** Removes the participant's team assignment without cancelling their registration. */
+    suspend fun deleteTeamKeepRegistration(eventId: Int): Result<Unit>
 }

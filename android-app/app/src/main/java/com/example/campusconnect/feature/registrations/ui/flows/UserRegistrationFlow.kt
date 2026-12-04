@@ -35,7 +35,10 @@ fun UserRegistrationFlow(
     onInviteAccepted: (TeamInvite, registrationId: Int, answers: Map<Int, String>) -> Unit = { _, _, _ -> },
     onTeamJoined: (TeamSummary, registrationId: Int, answers: Map<Int, String>) -> Unit = { _, _, _ -> },
     onViewRegistration: (SubmissionReceipt) -> Unit = {},
+    onViewProfile: (Int) -> Unit = {},
+    onViewTeamResponse: () -> Unit = {},
     onBackToEvent: () -> Unit = onExit,
+    onRegistrationClosed: () -> Unit = onExit,
     viewModel: ParticipantRegistrationViewModel = viewModel(factory = RegistrationDependencies.userRegistrationViewModelFactory),
     teamViewModel: TeamPortalViewModel = viewModel(factory = RegistrationDependencies.teamPortalViewModelFactory),
     submissionViewModel: SubmissionViewModel = viewModel(factory = RegistrationDependencies.submissionViewModelFactory),
@@ -46,6 +49,20 @@ fun UserRegistrationFlow(
     val session = state.session
 
     LaunchedEffect(eventId) { viewModel.start(eventId) }
+
+    // Closed registration is an expected business state. Return to the event map
+    // through the existing navigation transition instead of rendering a full-screen error.
+    LaunchedEffect(state.create) {
+        val failure = (state.create as? CreateState.Failed)?.message
+        if (failure.isRegistrationClosedMessage()) onRegistrationClosed()
+    }
+
+    // Also handle closure reported while participant questions are being loaded.
+    // This prevents FlowLoadingScreen from displaying its generic load-error page.
+    LaunchedEffect(submissionState.phase) {
+        val failure = (submissionState.phase as? SubmitPhase.LoadFailed)?.message
+        if (failure.isRegistrationClosedMessage()) onRegistrationClosed()
+    }
     LaunchedEffect(state.session) {
         state.session?.let(teamViewModel::syncSession)
     }
@@ -69,8 +86,16 @@ fun UserRegistrationFlow(
     BackHandler { if (!viewModel.back()) onExit() }
 
     val draft = (state.create as? CreateState.Ready)?.draft
+    val registrationClosed =
+        (state.create as? CreateState.Failed)?.message.isRegistrationClosedMessage() ||
+            (submissionState.phase as? SubmitPhase.LoadFailed)?.message.isRegistrationClosedMessage()
+
     Crossfade(targetState = if (state.step == UserRegistrationStep.SUBMISSION) UserRegistrationStep.SUBMISSION else state.step, label = "userRegistrationStep") { step ->
         when {
+            // The host is already navigating back to the map and will show its dialog.
+            // Do not flash either generic full-screen error while that navigation completes.
+            registrationClosed -> Unit
+
             step == UserRegistrationStep.CREATING || draft == null -> CreatingRegistrationScreen(
                 error = (state.create as? CreateState.Failed)?.message,
                 onBack = onExit,
@@ -80,22 +105,38 @@ fun UserRegistrationFlow(
             step == UserRegistrationStep.DETAILS -> IndividualDetailsScreen(
                 questions = draft.questions.mapNotNull { it.toParticipantQuestionUiModel() },
                 answers = state.answers,
+                files = state.files,
+                fileErrors = state.fileErrors,
                 showErrors = state.showErrors,
                 isSaving = state.savingDetails,
                 transientError = state.transientError,
                 onErrorShown = viewModel::consumeError,
                 onAnswerChange = viewModel::onAnswerChange,
+                onFilePicked = viewModel::onFilePicked,
+                onFileRemoved = viewModel::onFileRemoved,
                 onNext = {
                     viewModel.submitDetails {
                         if (!draft.allowTeam && draft.allowSolo) viewModel.soloDetailsSaved()
                     }
                 },
                 onBack = onExit,
+                onExitModule = onExit,
             )
 
             step == UserRegistrationStep.PARTICIPATION -> ParticipationChoiceScreen(
                 allowSolo = draft.allowSolo,
                 selected = state.mode,
+                assignedTeamName = draft.teamName.takeIf { draft.teamId != null },
+                assignedTeamRole = when {
+                    draft.teamId == null -> null
+                    draft.currentUserIsTeamLeader -> "leader"
+                    else -> "member"
+                },
+                onDeleteAssignedTeam = {
+                    viewModel.deleteAssignedTeamAndRestart { result ->
+                        result.exceptionOrNull()?.message?.let(viewModel::showError)
+                    }
+                },
                 teamName = teamState.teamName,
                 teamNameAvailable = teamState.teamNameAvailable,
                 checkingTeamName = teamState.checkingTeamName,
@@ -105,29 +146,32 @@ fun UserRegistrationFlow(
                 onCheckTeamName = { teamViewModel.checkTeamName() },
                 onSelect = viewModel::selectMode,
                 onNext = {
-                    when (state.mode) {
-                        ParticipationMode.CREATE_TEAM -> teamViewModel.createTeam { created ->
+                    when {
+                        draft.teamId != null -> viewModel.readyForSubmission()
+                        state.mode == ParticipationMode.CREATE_TEAM -> teamViewModel.createTeam { created ->
                             viewModel.attachTeam(created.teamId, ParticipationMode.CREATE_TEAM)
                             onCreateTeam(created.registrationId, created.teamId, state.answers)
                         }
-                        ParticipationMode.SOLO -> if (draft.allowSolo) {
+                        state.mode == ParticipationMode.SOLO -> if (draft.allowSolo) {
                             viewModel.readyForSubmission()
                         }
-                        ParticipationMode.JOIN_TEAM -> {
+                        state.mode == ParticipationMode.JOIN_TEAM -> {
                             viewModel.setProgress(UserRegistrationStep.TEAM_PORTAL)
                             viewModel.state.value.session?.let(teamViewModel::open)
                         }
-                        null -> Unit
+                        else -> Unit
                     }
                 },
                 onBack = { viewModel.back() },
+                onExitModule = onExit,
+                deletingTeam = state.deletingTeam,
             )
 
             step == UserRegistrationStep.SUBMISSION -> {
                 val phase = submissionState.phase
                 when (phase) {
-                    SubmitPhase.Loading -> FlowLoadingScreen(step = 3, onBack = { viewModel.setProgress(if (session?.mode == ParticipationMode.SOLO) UserRegistrationStep.DETAILS else UserRegistrationStep.PARTICIPATION) }, loadingLabel = "Loading shared questions")
-                    is SubmitPhase.LoadFailed -> FlowLoadingScreen(step = 3, onBack = { viewModel.setProgress(if (session?.mode == ParticipationMode.SOLO) UserRegistrationStep.DETAILS else UserRegistrationStep.PARTICIPATION) }, error = phase.message, errorTitle = "Couldn't load your registration", onRetry = submissionViewModel::retryLoad)
+                    SubmitPhase.Loading -> FlowLoadingScreen(step = 3, onBack = { viewModel.setProgress(if (session?.mode == ParticipationMode.SOLO) UserRegistrationStep.DETAILS else UserRegistrationStep.PARTICIPATION) }, onExitModule = onExit, loadingLabel = "Loading shared questions")
+                    is SubmitPhase.LoadFailed -> FlowLoadingScreen(step = 3, onBack = { viewModel.setProgress(if (session?.mode == ParticipationMode.SOLO) UserRegistrationStep.DETAILS else UserRegistrationStep.PARTICIPATION) }, onExitModule = onExit, error = phase.message, errorTitle = "Couldn't load your registration", onRetry = submissionViewModel::retryLoad)
                     SubmitPhase.Form -> TeamDetailsFormScreen(
                         questions = submissionState.questions, answers = submissionState.answers, files = submissionState.files,
                         fileErrors = submissionState.fileErrors, showErrors = submissionState.showErrors,
@@ -135,8 +179,9 @@ fun UserRegistrationFlow(
                         onFilePicked = submissionViewModel::onFilePicked, onFileRemoved = submissionViewModel::onFileRemoved,
                         onErrorShown = submissionViewModel::consumeError, onSubmit = submissionViewModel::submit,
                         onBack = { viewModel.setProgress(if (session?.mode == ParticipationMode.SOLO) UserRegistrationStep.DETAILS else UserRegistrationStep.PARTICIPATION) },
+                        onExitModule = onExit,
                     )
-                    SubmitPhase.Submitting -> SubmittingRegistrationScreen()
+                    SubmitPhase.Submitting -> SubmittingRegistrationScreen(onExitModule = onExit)
                     is SubmitPhase.Success -> RegistrationSuccessScreen(
                         eventName = "Event #${session?.eventId ?: eventId}", receipt = phase.receipt,
                         onViewRegistration = { onViewRegistration(phase.receipt) },
@@ -177,10 +222,38 @@ fun UserRegistrationFlow(
                     onTeamJoined(team, currentSession.registrationId, viewModel.state.value.answers)
                 },
                 onRetry = teamViewModel::refresh,
-                transientError = teamState.transientError,
-                onErrorShown = teamViewModel::consumeError,
-                onBack = { viewModel.back() },
+                transientError = teamState.transientError ?: state.transientError,
+                onErrorShown = {
+                    teamViewModel.consumeError()
+                    viewModel.consumeError()
+                },
+                onBack = { if (!viewModel.back()) onExit() },
+                onViewProfile = onViewProfile,
+                onViewTeamResponse = onViewTeamResponse,
+                onDeleteTeam = {
+                    viewModel.deleteAssignedTeamAndRestart { result ->
+                        result.exceptionOrNull()?.message?.let(viewModel::showError)
+                    }
+                },
             )
         }
     }
+}
+
+
+/**
+ * Recognizes the expected closed-registration response even if different backend
+ * endpoints use slightly different wording.
+ */
+private fun String?.isRegistrationClosedMessage(): Boolean {
+    val message = this?.trim()?.lowercase().orEmpty()
+    if (message.isBlank()) return false
+
+    return listOf(
+        "registration has closed",
+        "registration is closed",
+        "registration closed",
+        "registration period has ended",
+        "registrations are closed",
+    ).any(message::contains)
 }

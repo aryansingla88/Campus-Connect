@@ -2,13 +2,12 @@ package com.example.campusconnect.feature.registrations.data.mapper
 
 import com.example.campusconnect.feature.registrations.data.remote.dto.AvailableTeamDto
 import com.example.campusconnect.feature.registrations.data.remote.dto.TeamCandidateDto
-import com.example.campusconnect.feature.registrations.data.remote.dto.TeamMemberResponseDto
 import com.example.campusconnect.feature.registrations.data.remote.dto.TeamPortalResponseDto
+import com.example.campusconnect.feature.registrations.data.remote.dto.TeamMemberDto
 import com.example.campusconnect.feature.registrations.data.remote.dto.TeamRequestDto
 import com.example.campusconnect.feature.registrations.model.TeamInvite
 import com.example.campusconnect.feature.registrations.model.TeamInviteCandidate
 import com.example.campusconnect.feature.registrations.model.TeamJoinRequest
-import com.example.campusconnect.feature.registrations.model.TeamMemberSummary
 import com.example.campusconnect.feature.registrations.model.TeamSummary
 
 fun TeamRequestDto.toInviteOrNull(): TeamInvite? {
@@ -43,15 +42,24 @@ fun TeamPortalResponseDto.toTeamSummary(fallbackTeamId: Int): TeamSummary = Team
     leaderUserId = leaderUserId,
     minMembers = minMembers ?: 1,
     registrationStatus = status.orEmpty(),
+    memberNames = memberNames.orEmpty(),
+    members = members.orEmpty().mapNotNull { it.toTeamMemberOrNull() },
 )
 
-fun TeamPortalResponseDto.toMemberSummaries(): List<TeamMemberSummary> =
-    members.orEmpty().mapNotNull { it.toTeamMemberSummaryOrNull() }
 
-fun TeamMemberResponseDto.toTeamMemberSummaryOrNull(): TeamMemberSummary? {
-    val registrationId = registrationId ?: return null
+private fun TeamMemberDto.toTeamMemberOrNull(): com.example.campusconnect.feature.registrations.model.TeamMember? {
     val userId = userId ?: return null
-    return TeamMemberSummary(registrationId, userId, displayName.orEmpty(), status.orEmpty())
+    return com.example.campusconnect.feature.registrations.model.TeamMember(
+        registrationId = registrationId,
+        userId = userId,
+        name = name.orEmpty(),
+        courseId = courseId,
+        courseName = courseName,
+        admissionYear = admissionYear,
+        academicStatus = academicStatus,
+        avatarUrl = avatarUrl,
+        isLeader = leader == true,
+    )
 }
 
 fun TeamRequestDto.toTeamJoinRequestOrNull(): TeamJoinRequest? {
@@ -68,5 +76,5 @@ fun TeamCandidateDto.toTeamInviteCandidateOrNull(): TeamInviteCandidate? {
 
 fun AvailableTeamDto.toTeamSummaryOrNull(): TeamSummary? {
     val id = teamId ?: return null
-    return TeamSummary(id, teamName.orEmpty(), leaderName.orEmpty(), memberCount ?: 0, capacity ?: 0)
+    return TeamSummary(id, teamName.orEmpty(), leaderName.orEmpty(), memberCount ?: 0, capacity ?: 0, memberNames = memberNames.orEmpty(), members = members.orEmpty().mapNotNull { it.toTeamMemberOrNull() })
 }

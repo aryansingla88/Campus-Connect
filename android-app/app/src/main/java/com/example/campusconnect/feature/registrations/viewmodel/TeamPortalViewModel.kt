@@ -13,7 +13,6 @@ import com.example.campusconnect.feature.registrations.model.TeamSummary
 import com.example.campusconnect.feature.registrations.model.TeamJoinRequest
 import com.example.campusconnect.feature.registrations.model.TeamInviteCandidate
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -51,10 +50,8 @@ class TeamPortalViewModel(private val repository: TeamRepository) : ViewModel() 
     private val _state = MutableStateFlow(TeamPortalUiState())
     val state: StateFlow<TeamPortalUiState> = _state.asStateFlow()
     private var portalGeneration = 0L
-    private var searchGeneration = 0L
     private var actionGeneration = 0L
     private var portalJob: Job? = null
-    private var searchJob: Job? = null
     private val pendingActions = mutableSetOf<String>()
 
     /** Synchronizes the participant-owned session without fetching or resetting portal/name state. */
@@ -66,8 +63,6 @@ class TeamPortalViewModel(private val repository: TeamRepository) : ViewModel() 
         if (current?.eventId != session.eventId || current.registrationId != session.registrationId) {
             portalGeneration++
             portalJob?.cancel()
-            searchJob?.cancel()
-            searchGeneration++
             actionGeneration++
             pendingActions.clear()
             _state.update {
@@ -99,7 +94,7 @@ class TeamPortalViewModel(private val repository: TeamRepository) : ViewModel() 
     fun open(session: RegistrationSession) {
         val currentSession = _state.value.session
         val sameIdentity = currentSession?.eventId == session.eventId &&
-            currentSession.registrationId == session.registrationId
+                currentSession.registrationId == session.registrationId
         val sameSession = sameIdentity && currentSession?.mode == session.mode
         if (sameSession && _state.value.portal !is PortalState.Failed && _state.value.portal !is PortalState.Loading) {
             syncSession(session)
@@ -109,20 +104,19 @@ class TeamPortalViewModel(private val repository: TeamRepository) : ViewModel() 
         syncSession(session)
         portalGeneration++
         portalJob?.cancel()
-        searchJob?.cancel()
-        searchGeneration++
-        load(session, "", portalGeneration)
+        load(session, portalGeneration)
     }
 
     fun refresh() {
         val session = _state.value.session ?: return
-        load(session, _state.value.query, portalGeneration)
+        load(session, portalGeneration)
     }
 
-    private fun load(session: RegistrationSession, search: String, generation: Long) {
+    private fun load(session: RegistrationSession, generation: Long) {
         _state.update { it.copy(portal = PortalState.Loading) }
         portalJob = viewModelScope.launch {
-            repository.getTeamPortal(session.eventId, session.registrationId, search.takeIf { it.isNotBlank() }).fold(
+            // Fetch the portal once. Search and tag filtering are intentionally local UI operations.
+            repository.getTeamPortal(session.eventId, session.registrationId, null).fold(
                 onSuccess = { data -> if (isCurrent(session, generation)) _state.update {
                     it.copy(portal = PortalState.Loaded(data), requestedTeamIds = data.pendingTeamRequestIds)
                 } },
@@ -134,23 +128,9 @@ class TeamPortalViewModel(private val repository: TeamRepository) : ViewModel() 
     }
 
     fun onQueryChange(query: String) {
-        _state.update { it.copy(query = query) }
-        val session = _state.value.session ?: return
-        val searchToken = ++searchGeneration
-        val portalToken = portalGeneration
-        searchJob?.cancel()
-        searchJob = viewModelScope.launch {
-            delay(250)
-            if (!isCurrent(session, portalToken) || searchToken != searchGeneration) return@launch
-            _state.update { it.copy(portal = PortalState.Loading) }
-            repository.getTeamPortal(session.eventId, session.registrationId, query.takeIf { it.isNotBlank() }).fold(
-                onSuccess = { data -> if (isCurrent(session, portalToken) && searchToken == searchGeneration) _state.update {
-                    it.copy(portal = PortalState.Loaded(data), requestedTeamIds = data.pendingTeamRequestIds)
-                } },
-                onFailure = { error -> if (isCurrent(session, portalToken) && searchToken == searchGeneration) _state.update {
-                    it.copy(portal = PortalState.Failed(error.message ?: "Couldn't load teams."))
-                } },
-            )
+        // Do not reload the portal or hit the network while the user types.
+        _state.update { current ->
+            if (current.query == query) current else current.copy(query = query)
         }
     }
 

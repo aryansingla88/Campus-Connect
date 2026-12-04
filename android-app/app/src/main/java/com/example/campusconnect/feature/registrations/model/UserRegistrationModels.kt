@@ -38,6 +38,10 @@ data class RegistrationDraft(
     val initialAnswers: Map<Int, String> = emptyMap(),
     val allowSolo: Boolean = true,
     val allowTeam: Boolean = true,
+    /** Server-authoritative existing team assignment, if this draft already belongs to a team. */
+    val teamId: Int? = null,
+    val teamName: String? = null,
+    val currentUserIsTeamLeader: Boolean = false,
 )
 
 data class TeamAssignment(val registrationId: Int, val teamId: Int)
@@ -52,9 +56,23 @@ data class TeamSummary(
     val leaderUserId: Int? = null,
     val minMembers: Int = 1,
     val registrationStatus: String = "PENDING",
+    val memberNames: List<String> = emptyList(),
+    val members: List<TeamMember> = emptyList(),
 ) {
     val isFull: Boolean get() = memberCount >= maxMembers
 }
+
+data class TeamMember(
+    val registrationId: Int?,
+    val userId: Int,
+    val name: String,
+    val courseId: Int?,
+    val courseName: String?,
+    val admissionYear: Int?,
+    val academicStatus: String?,
+    val avatarUrl: String?,
+    val isLeader: Boolean,
+)
 
 data class TeamInvite(
     val id: Int,
@@ -75,12 +93,11 @@ data class TeamPortalData(
     val invites: List<TeamInvite>,
     val currentTeam: TeamSummary? = null,
     val currentUserIsLeader: Boolean = false,
-    val members: List<TeamMemberSummary> = emptyList(),
     val pendingJoinRequests: List<TeamJoinRequest> = emptyList(),
     val inviteCandidates: List<TeamInviteCandidate> = emptyList(),
     val pendingTeamRequestIds: Set<Int> = emptySet(),
+    val canRequestToJoin: Boolean = true,
 )
 
-data class TeamMemberSummary(val registrationId: Int, val userId: Int, val displayName: String, val status: String)
 data class TeamJoinRequest(val requestId: Int, val registrationId: Int, val participantName: String)
 data class TeamInviteCandidate(val registrationId: Int, val userId: Int, val displayName: String)

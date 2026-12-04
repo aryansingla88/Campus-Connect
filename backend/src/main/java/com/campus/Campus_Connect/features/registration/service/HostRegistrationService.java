@@ -672,7 +672,38 @@ public class HostRegistrationService {
     }
 
 
-    private RegistrationShortResponse toShortResponse(
+
+
+    /**
+     * Participant-only read access to their own submitted individual response.
+     * This deliberately excludes team registrations and never exposes another
+     * participant's registration by caller-supplied registration ID.
+     */
+    @Transactional
+    public ApiResponse<RegistrationDetailResponse> getOwnSoloRegistrationDetail(Integer eventId) {
+        User currentUser = SecurityUtils.getCurrentUser();
+        if (currentUser == null) return ApiResponse.failure("User is not authenticated.");
+
+        Event event = eventRepository.findById(eventId).orElse(null);
+        if (event == null) return ApiResponse.failure("Event not found.");
+
+        EventRegistration owned = registrationRepository
+                .findByEventIdAndUserId(eventId, currentUser.getId()).orElse(null);
+        if (owned == null) return ApiResponse.failure("Your registration was not found.");
+        if (owned.getTeam() != null)
+            return ApiResponse.failure("Team registrations must be opened through the team portal.");
+        EventRegistration registration = registrationRepository
+                .findDetailByIdAndEventId(owned.getId(), eventId).orElse(null);
+        if (registration == null) return ApiResponse.failure("Your registration responses were not found.");
+        if (registration.getStatus() == RegistrationStatus.PENDING)
+            return ApiResponse.failure("Your registration has not been submitted.");
+
+        return ApiResponse.success(
+                toDetailResponse(registration, List.of(registration), registration),
+                "Your registration responses fetched successfully."
+        );
+    }
+   private RegistrationShortResponse toShortResponse(
             EventRegistration registration,
             Map<Integer, Long> teamCounts) {
 
@@ -718,6 +749,54 @@ public class HostRegistrationService {
     }
 
 
+
+    /** Participant read access to the submitted response for their own team only. */
+    @Transactional
+    public ApiResponse<RegistrationDetailResponse> getOwnTeamRegistrationDetail(Integer eventId) {
+        User currentUser = SecurityUtils.getCurrentUser();
+        if (currentUser == null) return ApiResponse.failure("User is not authenticated.");
+
+        Event event = eventRepository.findById(eventId).orElse(null);
+        if (event == null) return ApiResponse.failure("Event not found.");
+
+        EventRegistration membership = registrationRepository
+                .findByEventIdAndUserId(eventId, currentUser.getId()).orElse(null);
+        if (membership == null || membership.getTeam() == null)
+            return ApiResponse.failure("You are not a member of a team for this event.");
+
+        EventTeam team = membership.getTeam();
+        if (team.getEvent() == null || !Objects.equals(team.getEvent().getId(), eventId))
+            return ApiResponse.failure("Your team is not associated with this event.");
+        if (team.getLeader() == null || team.getLeader().getId() == null)
+            return ApiResponse.failure("The team's leader association is invalid.");
+
+        EventRegistration leaderRegistration = registrationRepository
+                .findByEventIdAndUserId(eventId, team.getLeader().getId()).orElse(null);
+        if (leaderRegistration == null || leaderRegistration.getTeam() == null
+                || !Objects.equals(leaderRegistration.getTeam().getId(), team.getId()))
+            return ApiResponse.failure("The team's leader registration is inconsistent.");
+        if (leaderRegistration.getStatus() == RegistrationStatus.PENDING)
+            return ApiResponse.failure("The team response has not been submitted yet.");
+
+        EventRegistration detailedLeader = registrationRepository
+                .findDetailByIdAndEventId(leaderRegistration.getId(), eventId).orElse(null);
+        if (detailedLeader == null) return ApiResponse.failure("The team's submitted response was not found.");
+
+        List<EventRegistration> members = new ArrayList<>(
+                registrationRepository.findTeamMembersWithDetails(eventId, team.getId()));
+        EventRegistration answerOwner = members.stream()
+                .filter(member -> member.getUser() != null
+                        && Objects.equals(member.getUser().getId(), team.getLeader().getId())
+                        && member.getTeam() != null
+                        && Objects.equals(member.getTeam().getId(), team.getId()))
+                .findFirst().orElse(null);
+        if (answerOwner == null)
+            return ApiResponse.failure("The team's leader response is missing or inconsistent.");
+
+        return ApiResponse.success(
+                toDetailResponse(detailedLeader, members, answerOwner),
+                "Your team's submitted response fetched successfully.");
+    }
 
     private RegistrationDetailResponse toDetailResponse(
             EventRegistration registration,

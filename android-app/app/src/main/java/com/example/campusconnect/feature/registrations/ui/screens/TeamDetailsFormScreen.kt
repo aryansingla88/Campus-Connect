@@ -35,6 +35,7 @@ fun TeamDetailsFormScreen(
     onErrorShown: () -> Unit,
     onSubmit: () -> Unit,
     onBack: () -> Unit,
+    onExitModule: () -> Unit = onBack,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(transientError) {
@@ -48,7 +49,7 @@ fun TeamDetailsFormScreen(
         modifier = Modifier.flowPageBackground(),
         containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = { FlowTopBar(title = "Event Registration", onBack = onBack, step = TOTAL_FORM_STEP) },
+        topBar = { FlowTopBar(title = "Event Registration", onBack = onExitModule, step = TOTAL_FORM_STEP) },
         bottomBar = {
             FlowActionBar(
                 primaryLabel = "Submit Registration",

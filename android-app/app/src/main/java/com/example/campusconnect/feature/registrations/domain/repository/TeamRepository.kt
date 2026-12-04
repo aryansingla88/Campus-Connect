@@ -13,7 +13,6 @@ interface TeamRepository {
     suspend fun createTeam(registrationId: Int, teamName: String): Result<TeamAssignment>
     suspend fun requestToJoin(registrationId: Int, teamId: Int): Result<Unit>
     suspend fun respondToInvite(requestId: Int, accept: Boolean): Result<Unit>
-    suspend fun getTeamJoinRequests(teamId: Int): Result<List<TeamJoinRequest>>
     suspend fun respondToJoinRequest(requestId: Int, accept: Boolean): Result<Unit>
     suspend fun cancelTeamRequest(requestId: Int): Result<Unit>
     suspend fun inviteParticipant(teamId: Int, registrationId: Int): Result<Unit>

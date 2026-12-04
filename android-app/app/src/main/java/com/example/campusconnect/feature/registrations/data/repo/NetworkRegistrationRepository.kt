@@ -22,6 +22,9 @@ import com.example.campusconnect.feature.registrations.model.RegistrationDraft
 import com.example.campusconnect.feature.registrations.model.RegistrationQuestion
 import com.example.campusconnect.feature.registrations.model.RegistrationSettings
 import com.example.campusconnect.feature.registrations.model.RegistrationSnapshot
+import com.example.campusconnect.feature.registrations.model.AttachedFile
+import com.example.campusconnect.feature.registrations.model.QuestionType
+import com.example.campusconnect.feature.registrations.model.isFileQuestion
 
 class NetworkRegistrationRepository(
     private val api: RegistrationApi = RetrofitClient.registrationApi,
@@ -121,12 +124,22 @@ class NetworkRegistrationRepository(
             .toParticipationRules()
         val questions = fetchQuestions(eventId, QuestionScope.INDIVIDUAL)
         val saved = getRegistration(eventId).getOrThrow()
+        // A team assignment is authoritative server state. Resolve the user's role before
+        // exposing any participation choices so a relaunch cannot offer a second path.
+        val isTeamLeader = if (saved.teamId != null) {
+            api.getMyRegistrationTeam(eventId)
+                .requireRegistrationData("Could not restore your assigned team.")
+                .currentUserIsLeader == true
+        } else false
         RegistrationDraft(
             registrationId = registrationId,
             questions = questions,
             initialAnswers = saved.individualAnswers,
             allowSolo = rules.allowSolo,
             allowTeam = rules.allowTeam,
+            teamId = saved.teamId,
+            teamName = saved.teamName,
+            currentUserIsTeamLeader = isTeamLeader,
         )
     }
 
@@ -139,14 +152,23 @@ class NetworkRegistrationRepository(
     override suspend fun saveIndividualAnswers(
         registrationId: Int,
         answers: Map<Int, String>,
+        files: Map<Int, AttachedFile>,
     ): Result<Unit> = runCatching {
-        api.saveParticipantAnswers(registrationId, answers.toSaveAnswersRequest("INDIVIDUAL"))
+        uploadRegistrationFiles(api, registrationId, files)
+        val textAnswers = answers.filterKeys { it !in files.keys }
+            .filterValues { !it.startsWith("registration-file:") }
+        api.saveParticipantAnswers(registrationId, textAnswers.toSaveAnswersRequest("INDIVIDUAL"))
             .requireRegistrationData("Could not save individual answers.")
         Unit
     }
 
     override suspend fun cancelRegistration(eventId: Int): Result<Unit> = runCatching {
         api.cancelParticipantRegistration(eventId).requireRegistrationSuccess("Could not cancel registration.")
+        Unit
+    }
+
+    override suspend fun deleteTeamKeepRegistration(eventId: Int): Result<Unit> = runCatching {
+        api.deleteParticipantTeam(eventId).requireRegistrationSuccess("Could not delete the team.")
         Unit
     }
 }

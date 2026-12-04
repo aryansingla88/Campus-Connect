@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -28,7 +29,7 @@ import com.example.campusconnect.feature.registrations.ui.components.OrangePrima
 import com.example.campusconnect.feature.registrations.ui.components.TextPrimary
 import com.example.campusconnect.feature.registrations.ui.components.TextSecondary
 
-internal enum class TeamPortalTab { AVAILABLE, INVITES }
+internal enum class TeamPortalTab { TEAMS, ACTIONS }
 private val ChipBg = Color(0xFFF1F2F4)
 // ── Search + filter ───────────────────────────────────────────────────────────
 
@@ -39,6 +40,7 @@ internal fun SearchAndFilterRow(
     tags: List<String>,
     tagFilter: String?,
     onTagFilterChange: (String?) -> Unit,
+    onSearchFocusChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -60,6 +62,7 @@ internal fun SearchAndFilterRow(
             ),
             modifier = Modifier
                 .weight(1f)
+                .onFocusChanged { onSearchFocusChanged(it.isFocused) }
                 .border(1.dp, Color(0xFFE6E8EC), RoundedCornerShape(12.dp)),
         )
         Box {
@@ -102,13 +105,19 @@ internal fun SearchAndFilterRow(
 }
 
 @Composable
-internal fun TeamPortalTabs(selected: TeamPortalTab, availableCount: Int, inviteCount: Int, onSelect: (TeamPortalTab) -> Unit) {
+internal fun TeamPortalTabs(
+    selected: TeamPortalTab,
+    teamCount: Int,
+    actionCount: Int,
+    actionLabel: String,
+    onSelect: (TeamPortalTab) -> Unit,
+) {
     Row(Modifier.fillMaxWidth()) {
-        TeamPortalTabItem("Available Teams ($availableCount)", selected == TeamPortalTab.AVAILABLE, Modifier.weight(1f)) {
-            onSelect(TeamPortalTab.AVAILABLE)
+        TeamPortalTabItem("Teams ($teamCount)", selected == TeamPortalTab.TEAMS, Modifier.weight(1f)) {
+            onSelect(TeamPortalTab.TEAMS)
         }
-        TeamPortalTabItem("Invites ($inviteCount)", selected == TeamPortalTab.INVITES, Modifier.weight(1f)) {
-            onSelect(TeamPortalTab.INVITES)
+        TeamPortalTabItem("$actionLabel ($actionCount)", selected == TeamPortalTab.ACTIONS, Modifier.weight(1f)) {
+            onSelect(TeamPortalTab.ACTIONS)
         }
     }
 }
@@ -135,12 +144,22 @@ private fun TeamPortalTabItem(label: String, selected: Boolean, modifier: Modifi
 // ── Cards ─────────────────────────────────────────────────────────────────────
 
 @Composable
-internal fun TeamCard(team: TeamSummary, requested: Boolean, pending: Boolean, onRequest: () -> Unit) {
+internal fun TeamCard(
+    team: TeamSummary,
+    requested: Boolean,
+    pending: Boolean,
+    onRequest: () -> Unit,
+    isCurrentTeam: Boolean = false,
+    canRequest: Boolean = true,
+    currentTeamSubtitle: String? = null,
+    onCurrentTeamAction: (() -> Unit)? = null,
+    onCardClick: () -> Unit = {},
+) {
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = CardBg,
         border = BorderStroke(1.dp, Color(0xFFEDEEF0)),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onCardClick),
     ) {
         Row(
             modifier = Modifier.padding(14.dp),
@@ -159,7 +178,12 @@ internal fun TeamCard(team: TeamSummary, requested: Boolean, pending: Boolean, o
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text("${team.memberCount}/${team.maxMembers} members", fontSize = 13.sp, color = TextSecondary)
+                Text(
+                    currentTeamSubtitle ?: "${team.memberCount}/${team.maxMembers} members",
+                    fontSize = 13.sp,
+                    color = if (isCurrentTeam) OrangePrimary else TextSecondary,
+                    fontWeight = if (isCurrentTeam) FontWeight.Medium else FontWeight.Normal,
+                )
                 if (team.tags.isNotEmpty()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 3.dp)) {
                         team.tags.take(3).forEach { TagChip(it) }
@@ -168,29 +192,41 @@ internal fun TeamCard(team: TeamSummary, requested: Boolean, pending: Boolean, o
                 }
             }
 
-            val enabled = !requested && !pending && !team.isFull
-            OutlinedButton(
-                onClick = onRequest,
-                enabled = enabled,
-                shape = RoundedCornerShape(8.dp),
-                border = BorderStroke(1.dp, if (enabled || pending) OrangePrimary else Color(0xFFD0D3D9)),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = OrangePrimary),
-                contentPadding = PaddingValues(horizontal = 12.dp),
-                modifier = Modifier.height(36.dp),
-            ) {
-                if (pending) {
-                    CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = OrangePrimary)
-                } else {
-                    Text(
-                        when {
-                            requested -> "Requested"
-                            team.isFull -> "Full"
-                            else -> "Request to Join"
-                        },
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                    )
+            if (isCurrentTeam) {
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("YOUR TEAM", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = OrangePrimary)
+                    if (onCurrentTeamAction != null) {
+                        TextButton(onClick = onCurrentTeamAction, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                            Text("Continue", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            } else {
+                val enabled = canRequest && !requested && !pending && !team.isFull
+                OutlinedButton(
+                    onClick = onRequest,
+                    enabled = enabled,
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, if (enabled || pending) OrangePrimary else Color(0xFFD0D3D9)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = OrangePrimary),
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                    modifier = Modifier.height(36.dp),
+                ) {
+                    if (pending) {
+                        CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = OrangePrimary)
+                    } else {
+                        Text(
+                            when {
+                                requested -> "Requested"
+                                team.isFull -> "Full"
+                                !canRequest -> "Unavailable"
+                                else -> "Request to Join"
+                            },
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }

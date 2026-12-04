@@ -18,19 +18,6 @@ import com.example.campusconnect.feature.registrations.ui.components.TextPrimary
 import com.example.campusconnect.feature.registrations.ui.components.TextSecondary
 
 @Composable
-internal fun TeamMemberItem(name: String, status: String, isLeader: Boolean) {
-    Surface(shape = RoundedCornerShape(12.dp), color = CardBg) {
-        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(name, fontWeight = FontWeight.Medium, color = TextPrimary)
-                Text(status, fontSize = 12.sp, color = TextSecondary)
-            }
-            if (isLeader) Text("Leader", color = OrangePrimary, fontSize = 12.sp)
-        }
-    }
-}
-
-@Composable
 internal fun LeaderJoinRequestItem(
     participantName: String,
     pending: Boolean,

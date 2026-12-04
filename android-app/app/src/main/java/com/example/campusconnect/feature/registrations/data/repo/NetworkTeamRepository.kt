@@ -2,7 +2,6 @@ package com.example.campusconnect.feature.registrations.data.repo
 
 import com.example.campusconnect.core.network.RetrofitClient
 import com.example.campusconnect.feature.registrations.data.mapper.pendingJoinTeamIds
-import com.example.campusconnect.feature.registrations.data.mapper.toMemberSummaries
 import com.example.campusconnect.feature.registrations.data.mapper.toPendingInvites
 import com.example.campusconnect.feature.registrations.data.mapper.toTeamInviteCandidateOrNull
 import com.example.campusconnect.feature.registrations.data.mapper.toTeamJoinRequestOrNull
@@ -38,27 +37,26 @@ class NetworkTeamRepository(
         val invites = requests.toPendingInvites()
         val pendingRequests = requests.pendingJoinTeamIds()
         val assignedTeamId = registration.teamId
-        if (assignedTeamId != null) {
-            val team = api.getMyRegistrationTeam(eventId).requireRegistrationData("Could not load your team.")
-            val isLeader = team.currentUserIsLeader == true
-            val candidates = if (isLeader && team.status.equals("PENDING", true)) {
-                searchInviteCandidates(eventId, "").getOrThrow()
-            } else emptyList()
-            TeamPortalData(
-                teams = emptyList(),
-                invites = invites,
-                currentTeam = team.toTeamSummary(assignedTeamId),
-                currentUserIsLeader = isLeader,
-                members = team.toMemberSummaries(),
-                pendingJoinRequests = team.pendingJoinRequests.orEmpty().mapNotNull { it.toTeamJoinRequestOrNull() },
-                inviteCandidates = candidates,
-            )
-        } else {
-            val teams = api.getAvailableRegistrationTeams(eventId, search)
-                .requireRegistrationData("Could not load available teams.")
-                .mapNotNull { it.toTeamSummaryOrNull() }
-            TeamPortalData(teams, invites, pendingTeamRequestIds = pendingRequests)
-        }
+        val currentTeamResponse = if (assignedTeamId != null) {
+            api.getMyRegistrationTeam(eventId).requireRegistrationData("Could not load your team.")
+        } else null
+        val teams = api.getAvailableRegistrationTeams(eventId, search)
+            .requireRegistrationData("Could not load teams.")
+            .mapNotNull { it.toTeamSummaryOrNull() }
+        val isLeader = currentTeamResponse?.currentUserIsLeader == true
+        val candidates = if (isLeader && currentTeamResponse?.status.equals("PENDING", true)) {
+            searchInviteCandidates(eventId, "").getOrThrow()
+        } else emptyList()
+        TeamPortalData(
+            teams = teams,
+            invites = invites,
+            currentTeam = currentTeamResponse?.toTeamSummary(assignedTeamId!!),
+            currentUserIsLeader = isLeader,
+            pendingJoinRequests = currentTeamResponse?.pendingJoinRequests.orEmpty().mapNotNull { it.toTeamJoinRequestOrNull() },
+            inviteCandidates = candidates,
+            pendingTeamRequestIds = pendingRequests,
+            canRequestToJoin = assignedTeamId == null && registration.status.equals("PENDING", true),
+        )
     }
 
     override suspend fun checkTeamName(
@@ -87,10 +85,6 @@ class NetworkTeamRepository(
 
     override suspend fun respondToInvite(requestId: Int, accept: Boolean): Result<Unit> = respond(requestId, accept)
 
-    override suspend fun getTeamJoinRequests(teamId: Int): Result<List<TeamJoinRequest>> = runCatching {
-        api.getTeamJoinRequests(teamId).requireRegistrationData("Could not load team requests.")
-            .mapNotNull { it.toTeamJoinRequestOrNull() }
-    }
 
     override suspend fun respondToJoinRequest(requestId: Int, accept: Boolean): Result<Unit> = respond(requestId, accept)
 
