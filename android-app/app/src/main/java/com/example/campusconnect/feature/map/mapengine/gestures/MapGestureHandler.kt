@@ -21,6 +21,8 @@ fun <T : MapMarkerItem> Modifier.mapGestureHandler(
     scale: Float,
     offset: Offset,
     prioritySelector: (T) -> Int = { 0 },
+    labelVisibility: Map<String, Boolean> = emptyMap(),
+    density: Float = 1f,
     onMarkerClick: (String) -> Unit,
     onMapTap: (Float, Float) -> Unit
 ): Modifier = this
@@ -29,7 +31,7 @@ fun <T : MapMarkerItem> Modifier.mapGestureHandler(
             viewportState.onTransform(centroid, pan, zoom)
         }
     }
-    .pointerInput(tappableMarkers, bounds, scale, offset) {
+    .pointerInput(tappableMarkers, bounds, scale, offset, labelVisibility, density) {
         detectTapGestures { tap ->
             val marker = MapHitTester.findTappedMarker(
                 tap = tap,
@@ -37,7 +39,9 @@ fun <T : MapMarkerItem> Modifier.mapGestureHandler(
                 bounds = bounds,
                 scale = scale,
                 offset = offset,
-                prioritySelector = prioritySelector
+                prioritySelector = prioritySelector,
+                labelVisibility = labelVisibility,
+                density = density
             )
 
             if (marker != null) {
