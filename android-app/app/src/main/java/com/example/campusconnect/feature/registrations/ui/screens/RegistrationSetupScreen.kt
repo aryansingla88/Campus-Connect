@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.campusconnect.feature.registrations.model.RegistrationSettings
+import com.example.campusconnect.core.components.FloatingMessageBanner
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -62,12 +63,42 @@ fun RegistrationSetupScreen(
     publishError: String? = null,
     loadFailed: Boolean = false,
     publishSucceeded: Boolean = false,
+    questionsLoaded: Boolean = false,
+    hasRegistrationQuestions: Boolean = false,
+    questionsLoading: Boolean = false,
     onRetryLoad: () -> Unit = {},
     onTeamQuestions: (RegistrationSettings) -> Unit = {},
     onViewResponses: () -> Unit = {},
     onSettingsChange: (RegistrationSettings) -> Unit = {},
 ) {
     var settings by remember(initialSettings) { mutableStateOf(initialSettings) }
+    var showEmptyFormWarning by remember { mutableStateOf(false) }
+    var showOperationError by remember { mutableStateOf(false) }
+
+    LaunchedEffect(publishError) {
+        showOperationError = publishError != null
+    }
+
+    FloatingMessageBanner(
+        visible = showEmptyFormWarning,
+        message = "Complete your registration form first. Add at least one question before publishing.",
+        onDismiss = { showEmptyFormWarning = false },
+        prominent = true,
+        durationMillis = 6_000L,
+    )
+
+    FloatingMessageBanner(
+        visible = showOperationError && publishError != null,
+        message = publishError.orEmpty(),
+        onDismiss = { showOperationError = false },
+        prominent = true,
+        title = if (loadFailed) "Could not load registration setup" else "Registration setup needs attention",
+        durationMillis = if (loadFailed) 12_000L else 7_000L,
+        actionLabel = if (loadFailed) "Retry" else null,
+        onAction = if (loadFailed) {
+            { onRetryLoad(); showOperationError = false }
+        } else null,
+    )
 
     fun changeSettings(updated: RegistrationSettings) {
         settings = updated
@@ -92,8 +123,14 @@ fun RegistrationSetupScreen(
                     HeaderActionButton(
                         text = if (isSaving) "Saving…" else "Publish",
                         icon = Icons.Outlined.Send,
-                        onClick = { onPublish(settings) },
-                        enabled = !isLoading && !isSaving && !loadFailed && hasType,
+                        onClick = {
+                            if (questionsLoaded && !hasRegistrationQuestions) {
+                                showEmptyFormWarning = true
+                            } else if (questionsLoaded) {
+                                onPublish(settings)
+                            }
+                        },
+                        enabled = !isLoading && !questionsLoading && questionsLoaded && !isSaving && !loadFailed && hasType,
                     )
                 }
             )
@@ -110,25 +147,7 @@ fun RegistrationSetupScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
 
-            if (isLoading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            if (publishError != null) {
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFEBEE))) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(publishError, modifier = Modifier.weight(1f), color = ErrorRed, fontSize = 13.sp)
-                        if (loadFailed) TextButton(onClick = onRetryLoad) { Text("Retry") }
-                    }
-                }
-            } else if (publishSucceeded) {
-                Text(
-                    "Registration form published successfully. All settings and questions have been saved.",
-                    color = GreenText,
-                    fontSize = 13.sp,
-                )
-            }
+            if (isLoading || questionsLoading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
 
             // Intro
             Column(

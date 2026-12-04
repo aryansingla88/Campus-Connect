@@ -47,6 +47,16 @@ fun NavGraphBuilder.eventNav(
             val posterModeOpen by eventsMainEntry.savedStateHandle
                 .getStateFlow("events_manage_poster_mode_open", false)
                 .collectAsState()
+            val publishedRegistrationEventId by eventsMainEntry.savedStateHandle
+                .getStateFlow<Int?>("registration_setup_published_event_id", null)
+                .collectAsState()
+            val eventViewModel: EventViewModel = viewModel()
+            androidx.compose.runtime.LaunchedEffect(publishedRegistrationEventId) {
+                if (publishedRegistrationEventId != null) {
+                    eventViewModel.refreshManagedEvents()
+                    eventsMainEntry.savedStateHandle["registration_setup_published_event_id"] = null
+                }
+            }
 
             EventScreen(
                 onBack = {

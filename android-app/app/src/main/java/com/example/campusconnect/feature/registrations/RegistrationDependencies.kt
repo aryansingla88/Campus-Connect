@@ -36,7 +36,7 @@ object RegistrationDependencies {
     val teamRepository: TeamRepository by lazy { NetworkTeamRepository(api, registrationRepository) }
     val submissionRepository: SubmissionRepository by lazy { NetworkSubmissionRepository(api, registrationRepository) }
     val responseRepository: RegistrationResponseRepository by lazy {
-        NetworkRegistrationResponseRepository(api, registrationRepository)
+        NetworkRegistrationResponseRepository(api)
     }
 
     val getRegistrationSetup by lazy { GetRegistrationSetup(registrationRepository) }

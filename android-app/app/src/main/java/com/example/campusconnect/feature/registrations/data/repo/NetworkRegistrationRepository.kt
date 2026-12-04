@@ -64,6 +64,13 @@ class NetworkRegistrationRepository(
         }
     }
 
+    override suspend fun publishSettings(eventId: Int, settings: RegistrationSettings): Result<Unit> = runCatching {
+        val publishRequest = settings.toRegistrationConfigRequest().copy(publish = true)
+        api.updateRegistrationConfig(eventId, publishRequest)
+            .requireRegistrationData("Could not publish registration setup.")
+        Unit
+    }
+
     override suspend fun saveQuickFields(eventId: Int, mask: Long): Result<RegistrationSettings> = runCatching {
         api.updateQuickFieldsConfig(eventId, QuickFieldsConfigRequest(mask))
             .requireRegistrationData("Could not save Quick Fields.")

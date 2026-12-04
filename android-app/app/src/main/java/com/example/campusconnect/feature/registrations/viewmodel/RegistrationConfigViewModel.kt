@@ -35,7 +35,7 @@ typealias RegistrationConfigUiState = RegistrationSetupUiState
 
 /** Owns event registration settings and coordinates settings/Quick Fields persistence. */
 class RegistrationConfigViewModel(
-    repository: RegistrationRepository,
+    private val repository: RegistrationRepository,
 ) : ViewModel() {
     private val getSetup = GetRegistrationSetup(repository)
     private val saveSettings = SaveRegistrationSettings(repository)
@@ -196,6 +196,42 @@ class RegistrationConfigViewModel(
                 error = null,
             )
             onComplete(!dirty)
+        }
+    }
+
+    /** Final publication step. Called only after settings, Quick Fields and questions all save. */
+    fun publishAfterSetupSaved(onComplete: (Boolean) -> Unit = {}) {
+        val event = eventId ?: run { onComplete(false); return }
+        val current = _state.value
+        if (current.loading || current.saving || current.publishing || current.loadFailed || !current.configExists) {
+            onComplete(false)
+            return
+        }
+        viewModelScope.launch {
+            _state.value = _state.value.copy(publishing = true, publishSucceeded = false, publishError = null)
+            val result = try { repository.publishSettings(event, _state.value.settings) }
+            catch (error: Exception) { Result.failure(error) }
+            result.fold(
+                onSuccess = {
+                    _state.value = _state.value.copy(
+                        publishing = false,
+                        publishSucceeded = true,
+                        publishError = null,
+                        saved = true,
+                    )
+                    onComplete(true)
+                },
+                onFailure = { error ->
+                    val message = "Registration settings and questions were saved, but publishing failed: ${error.message ?: "request failed"}"
+                    _state.value = _state.value.copy(
+                        publishing = false,
+                        publishSucceeded = false,
+                        publishError = message,
+                        error = message,
+                    )
+                    onComplete(false)
+                },
+            )
         }
     }
 

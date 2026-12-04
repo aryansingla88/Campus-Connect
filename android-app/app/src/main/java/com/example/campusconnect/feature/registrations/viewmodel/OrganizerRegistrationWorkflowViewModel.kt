@@ -55,6 +55,20 @@ class OrganizerRegistrationWorkflowViewModel : ViewModel() {
         eventId: Int,
         onComplete: (Boolean) -> Unit = {},
     ) {
-        saveFormChanges(config, form, eventId, onComplete)
+        saveFormChanges(config, form, eventId) { questionsSaved ->
+            if (!questionsSaved) {
+                onComplete(false)
+                return@saveFormChanges
+            }
+            config.publishAfterSetupSaved { published ->
+                _state.value = _state.value.copy(
+                    saved = published,
+                    error = if (published) null else config.state.value.publishError
+                        ?: "Registration setup could not be published.",
+                    failedOperation = null,
+                )
+                onComplete(published)
+            }
+        }
     }
 }

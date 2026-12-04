@@ -24,4 +24,8 @@ public class RegistrationConfigRequest {
     private Instant registrationCreatedAt;
 
     private Instant registrationEndAt;
+
+    /** Explicit intent to publish the event after its registration setup is complete. */
+    @Builder.Default
+    private Boolean publish = false;
 }

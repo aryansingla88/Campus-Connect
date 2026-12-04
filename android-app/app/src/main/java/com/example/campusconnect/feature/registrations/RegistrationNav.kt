@@ -71,6 +71,7 @@ fun NavGraphBuilder.RegistrationNav(
         )
         val formViewModel = rememberFormViewModel(navController, backStackEntry)
         val configState by configViewModel.state.collectAsState()
+        val formState by formViewModel.builderState.collectAsState()
         val workflow: OrganizerRegistrationWorkflowViewModel = viewModel(
             viewModelStoreOwner = remember(backStackEntry) {
                 runCatching { navController.getBackStackEntry("registration_setup/{eventId}") }.getOrDefault(backStackEntry)
@@ -78,18 +79,27 @@ fun NavGraphBuilder.RegistrationNav(
             factory = RegistrationDependencies.organizerRegistrationWorkflowViewModelFactory,
         )
         val workflowState by workflow.state.collectAsState()
-        LaunchedEffect(eventId) { configViewModel.load(eventId) }
+        LaunchedEffect(eventId) {
+            configViewModel.load(eventId)
+            formViewModel.load(eventId)
+        }
 
         RegistrationSetupScreen(
             eventName = eventName,
             isPublished = eventPublished,
             initialSettings = configState.settings,
             isLoading = configState.loading,
-            isSaving = configState.saving || workflowState.saving,
-            publishError = workflowState.error ?: configState.publishError ?: configState.error,
-            loadFailed = configState.loadFailed,
+            isSaving = configState.saving || configState.publishing || workflowState.saving,
+            publishError = workflowState.error ?: configState.publishError ?: configState.error ?: formState.error,
+            loadFailed = configState.loadFailed || (!formState.loaded && formState.error != null),
             publishSucceeded = workflowState.saved && configState.publishSucceeded,
-            onRetryLoad = configViewModel::retryLoad,
+            questionsLoaded = formState.loaded,
+            hasRegistrationQuestions = formState.questions.isNotEmpty(),
+            questionsLoading = formState.loading,
+            onRetryLoad = {
+                if (configState.loadFailed) configViewModel.retryLoad()
+                if (!formState.loaded && formState.error != null) formViewModel.load(eventId)
+            },
             onSettingsChange = configViewModel::updateSettings,
 
             onBack = {
@@ -104,7 +114,14 @@ fun NavGraphBuilder.RegistrationNav(
             onPublish = { settings ->
                 configViewModel.updateSettings(settings)
                 workflow.publishAfterSave(configViewModel, formViewModel, eventId) { saved ->
-                    if (saved) configViewModel.markPublishedSaveSucceeded() else configViewModel.markPublishedSaveFailed()
+                    if (saved) {
+                        navController.previousBackStackEntry?.savedStateHandle?.set(
+                            "registration_setup_published_event_id", eventId
+                        )
+                        navController.popBackStack()
+                    } else {
+                        configViewModel.markPublishedSaveFailed()
+                    }
                 }
             },
 

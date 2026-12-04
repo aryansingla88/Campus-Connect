@@ -1,5 +1,7 @@
 package com.example.campusconnect.feature.auth.ui
 
+import com.example.campusconnect.core.components.FloatingMessageBanner
+
 
 import android.app.DatePickerDialog
 import android.util.Log
@@ -68,7 +70,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.campusconnect.R
 import com.example.campusconnect.feature.auth.data.credentials.PasswordCredentialStore
 import com.example.campusconnect.feature.auth.viewmodel.RegisterViewModel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
@@ -834,90 +835,5 @@ fun DobField(
             modifier = Modifier
                 .fillMaxWidth()
         )
-    }
-}
-@Composable
-fun FloatingMessageBanner(
-
-    visible: Boolean,
-
-    message: String,
-
-    onDismiss: () -> Unit
-) {
-
-    if (!visible) return
-
-    var progress by remember(message) {
-
-        mutableStateOf(1f)
-    }
-
-    LaunchedEffect(message) {
-
-        progress = 1f
-
-        for (i in 100 downTo 0) {
-
-            progress = i / 100f
-
-            delay(30)
-        }
-
-        onDismiss()
-    }
-    /*
-I am using Popup() here because normal composables still belong to the
-screen layout hierarchy, whereas Popup creates a separate overlay layer
-above the screen content. This makes the banner behave like a true
-floating notification instead of a normal stacked UI element.
-*/
-
-    Popup(
-
-        alignment = Alignment.TopCenter
-    ) {
-
-        Card(
-
-
-            modifier = Modifier
-                .width(300.dp)
-                .padding(top = 70.dp),
-
-            shape = RoundedCornerShape(20.dp),
-
-            colors = CardDefaults.cardColors(
-                containerColor = Color.White
-            ),
-
-            elevation = CardDefaults.cardElevation(
-                defaultElevation = 12.dp
-            )
-        ) {
-
-            Column {
-
-                Text(
-
-                    text = message,
-
-                    color = Color.Black,
-
-                    modifier = Modifier
-                        .padding(16.dp)
-                )
-
-                Box(
-
-                    modifier = Modifier
-                        .fillMaxWidth(progress)
-                        .height(4.dp)
-                        .background(
-                            Color(0xFFFF6B35)
-                        )
-                )
-            }
-        }
     }
 }

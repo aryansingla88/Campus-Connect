@@ -40,34 +40,37 @@ fun RegistrationSubmissionResponse.toRegistrationResponseItemOrNull(): Registrat
     )
 }
 
-fun RegistrationSubmissionDetailResponse.toRegistrationDetailResponse(
-    fieldOrder: Map<Int, Int>,
-) = RegistrationDetailResponse(
-    teamAnswers = teamAnswers.orEmpty().toResponseAnswers(fieldOrder),
+fun RegistrationSubmissionDetailResponse.toRegistrationDetailResponse() = RegistrationDetailResponse(
+    teamAnswers = teamAnswers.orEmpty().toResponseAnswers(),
     members = members.orEmpty().mapNotNull { memberValue ->
         val member = memberValue ?: return@mapNotNull null
         val userId = member.userId ?: return@mapNotNull null
         RegistrationMemberDetail(
             userId = userId,
+            registrationId = member.registrationId,
             quickFields = member.quickFields.orEmpty().mapNotNull { field ->
                 field.field?.takeIf(String::isNotBlank)?.let { label ->
                     QuickFieldValue(label, field.value.orEmpty().ifBlank { "—" })
                 }
             },
-            individualAnswers = member.individualAnswers.orEmpty().toResponseAnswers(fieldOrder),
+            individualAnswers = member.individualAnswers.orEmpty().toResponseAnswers(),
         )
     },
 )
 
-private fun List<RegistrationAnswerDto>.toResponseAnswers(fieldOrder: Map<Int, Int>): List<ResponseAnswer> =
+private fun List<RegistrationAnswerDto>.toResponseAnswers(): List<ResponseAnswer> =
     map { answer ->
         ResponseAnswer(
             fieldId = answer.fieldId,
             fieldLabel = answer.fieldLabel?.takeIf(String::isNotBlank) ?: "Question",
             fieldType = answer.fieldType,
             answer = answer.answer,
+            fieldOrder = answer.fieldOrder,
         )
-    }.sortedBy { answer -> answer.fieldId?.let(fieldOrder::get) ?: Int.MAX_VALUE }
+    }.sortedWith(
+        compareBy<ResponseAnswer> { it.fieldOrder ?: Int.MAX_VALUE }
+            .thenBy { it.fieldId ?: Int.MAX_VALUE }
+    )
 
 private fun formatRegistrationTimestamp(value: String): String = runCatching {
     val instant = Instant.parse(value)

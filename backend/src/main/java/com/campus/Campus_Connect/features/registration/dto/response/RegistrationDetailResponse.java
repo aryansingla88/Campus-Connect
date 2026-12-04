@@ -57,6 +57,8 @@ public class RegistrationDetailResponse {
 
         private String fieldType;
 
+        private Integer fieldOrder;
+
         private String answer;
     }
 }

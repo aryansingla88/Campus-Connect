@@ -23,6 +23,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import android.widget.Toast
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +56,7 @@ import com.example.campusconnect.feature.registrations.ui.model.ResponseTab
 import com.example.campusconnect.feature.registrations.ui.model.countIn
 import com.example.campusconnect.feature.registrations.ui.model.forResponseList
 import com.example.campusconnect.feature.registrations.viewmodel.RegistrationDetailState
+import com.example.campusconnect.feature.registrations.viewmodel.RegistrationExportState
 import com.example.campusconnect.feature.registrations.viewmodel.RegistrationResponsesViewModel
 
 @Composable
@@ -57,7 +65,6 @@ fun RegistrationResponsesScreen(
     eventName: String,
     isPublished: Boolean,
     onBack: () -> Unit,
-    onExport: () -> Unit = {},
     onFullResponse: (RegistrationResponseItem) -> Unit = {},
     onRefresh: () -> Unit = {},
     viewModel: RegistrationResponsesViewModel = viewModel(
@@ -68,7 +75,53 @@ fun RegistrationResponsesScreen(
     val selectedMembers by viewModel.selectedMembers.collectAsState()
     val expandedId by viewModel.expandedId.collectAsState()
     val listState by viewModel.listState.collectAsState()
+    val exportState by viewModel.exportState.collectAsState()
+    val context = LocalContext.current
+    val exportScope = rememberCoroutineScope()
+    var pendingExportCsv by remember { mutableStateOf<String?>(null) }
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv"),
+    ) { uri ->
+        val csv = pendingExportCsv
+        pendingExportCsv = null
+        viewModel.consumeExport()
+        if (uri != null && csv != null) {
+            exportScope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val output = context.contentResolver.openOutputStream(uri)
+                            ?: error("Could not open the selected file.")
+                        output.use { it.write(csv.toByteArray(Charsets.UTF_8)) }
+                    }
+                }
+                Toast.makeText(
+                    context,
+                    if (result.isSuccess) "Responses exported successfully."
+                    else "Could not save export: ${result.exceptionOrNull()?.message ?: "Unknown error"}",
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+        }
+    }
+
     LaunchedEffect(eventId) { viewModel.loadRegistrations(eventId) }
+    LaunchedEffect(exportState) {
+        when (val state = exportState) {
+            is RegistrationExportState.Ready -> {
+                pendingExportCsv = state.csv
+                val safeName = eventName
+                    .replace(Regex("[^A-Za-z0-9._-]+"), "_")
+                    .trim('_')
+                    .ifBlank { "event" }
+                exportLauncher.launch("${safeName}_${eventId}_registration_responses.csv")
+            }
+            is RegistrationExportState.Failed -> {
+                Toast.makeText(context, state.message, Toast.LENGTH_LONG).show()
+                viewModel.consumeExport()
+            }
+            else -> Unit
+        }
+    }
 
     var selectedTab by rememberSaveable { mutableStateOf(ResponseTab.TOTAL) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -103,7 +156,10 @@ fun RegistrationResponsesScreen(
         bottomBar = {
             RegistrationBottomBar {
                 Button(
-                    onClick = onExport,
+                    onClick = { viewModel.prepareExport(eventId, eventName) },
+                    enabled = listState.loaded && allResponses.isNotEmpty() &&
+                        exportState !is RegistrationExportState.Preparing &&
+                        exportState !is RegistrationExportState.Ready,
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = OrangeLight,
@@ -117,7 +173,15 @@ fun RegistrationResponsesScreen(
                 ) {
                     Icon(Icons.Outlined.FileDownload, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Export Responses", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    Text(
+                        when {
+                            exportState is RegistrationExportState.Preparing -> "Preparing export…"
+                            listState.loaded && allResponses.isEmpty() -> "No responses to export"
+                            else -> "Export Responses"
+                        },
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp,
+                    )
                 }
             }
         },

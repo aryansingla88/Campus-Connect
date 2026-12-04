@@ -56,4 +56,7 @@ data class Event(
 ) {
     val isPublished: Boolean
         get() = approvalStatus.trim().uppercase() in setOf("VERIFIED", "APPROVED")
+
+    val isPendingPublication: Boolean
+        get() = approvalStatus.trim().equals("PENDING", ignoreCase = true)
 }
