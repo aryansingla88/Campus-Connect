@@ -19,6 +19,16 @@ class ClubRepository(
             .map { it.toClub() }
     }
 
+    suspend fun getMyClubs(): List<Club> {
+        val response = clubApi.getMyClubs()
+        if (!response.isSuccessful) {
+            throw Exception("Failed to fetch my clubs: ${response.code()}")
+        }
+        val clubs = response.body()?.data
+            ?: throw Exception("Empty my clubs response")
+        return clubs.map { it.toClub() }
+    }
+
     suspend fun getClubNameById(clubId: Int): String? {
         ensureClubsCached()
 

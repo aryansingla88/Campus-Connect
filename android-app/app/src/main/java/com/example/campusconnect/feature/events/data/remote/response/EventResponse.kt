@@ -22,6 +22,8 @@ data class EventResponse(
 
     val createdBy: Int,
 
+    val creatorName: String? = null,
+
     val clubId: Int?,
 
     val hostName: String,

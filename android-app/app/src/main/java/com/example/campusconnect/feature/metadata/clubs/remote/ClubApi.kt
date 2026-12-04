@@ -9,4 +9,8 @@ interface ClubApi {
     @GET("metadata/clubs")
     suspend fun getClubs():
             Response<ApiResponse<List<ClubResponse>>>
+
+    @GET("clubs/users/me")
+    suspend fun getMyClubs():
+            Response<ApiResponse<List<ClubResponse>>>
 }

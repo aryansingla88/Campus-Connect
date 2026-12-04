@@ -697,7 +697,11 @@ private fun EventDetailsCard(
     val aboutScrollState = rememberScrollState()
     val hostsListState = rememberLazyListState()
     val hasClub = event.clubId != null
-    val hostByline = if (hasClub) preview?.subtitle?.takeIf(String::isNotBlank) else null
+    val hostByline = if (hasClub) {
+        preview?.subtitle?.takeIf(String::isNotBlank)
+    } else {
+        event.creatorName.ifBlank { "Event creator" }
+    }
     val hosts = preview?.hosts.orEmpty()
         .filter { host ->
             hasClub || host.role.orEmpty().contains("CREATOR", ignoreCase = true) ||

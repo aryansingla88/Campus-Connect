@@ -214,6 +214,13 @@ public class EventServiceImpl implements EventService {
                 request
         );
 
+        if (request.getCategoryId() != null) {
+            EventCategory category = eventCategoryRepository.findById(request.getCategoryId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Event category not found."));
+            event.getCategories().clear();
+            event.getCategories().add(category);
+        }
+
         if (visibilitySpecified) {
             event.setVisibilityType(visibility.type());
             event.setVisibilityValue(visibility.value());
@@ -249,7 +256,7 @@ public class EventServiceImpl implements EventService {
             event.getPosters().add(newPoster);
         }
 
-        event = eventRepository.save(event);
+        event = eventRepository.saveAndFlush(event);
 
         if (event.getCreator() != null) {
             badgeEvaluatorService.evaluateCurrentStatistic(event.getCreator().getId(), StatisticType.HOSTED_EVENTS);
