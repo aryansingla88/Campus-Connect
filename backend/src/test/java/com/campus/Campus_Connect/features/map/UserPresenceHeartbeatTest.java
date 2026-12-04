@@ -14,6 +14,7 @@ import com.campus.Campus_Connect.features.map.repository.UserPresenceRepository;
 import com.campus.Campus_Connect.features.map.service.UserPresenceService;
 import com.campus.Campus_Connect.features.metadata.courses.CourseRepository;
 import com.campus.Campus_Connect.features.profile.repository.UserProfileRepository;
+import com.campus.Campus_Connect.features.profile.service.ProfileHeaderService;
 import com.campus.Campus_Connect.features.settings.repository.UserPreferenceRepository;
 import com.campus.Campus_Connect.features.settings.entity.UserPreference;
 import com.campus.Campus_Connect.features.visibility.domain.VisibilityContext;
@@ -21,6 +22,7 @@ import com.campus.Campus_Connect.features.visibility.service.VisibilityContextRe
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
@@ -111,7 +113,8 @@ class UserPresenceHeartbeatTest {
                 userProfileRepository,
                 clubMemberRepository,
                 courseRepository,
-                contextResolver
+                contextResolver,
+                Mockito.mock(ProfileHeaderService.class)
         );
     }
 

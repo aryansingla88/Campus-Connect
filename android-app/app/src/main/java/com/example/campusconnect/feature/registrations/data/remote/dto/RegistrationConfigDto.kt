@@ -9,6 +9,7 @@ data class RegistrationConfigRequest(
     @SerializedName("auto_confirm") val autoConfirm: Boolean = true,
     @SerializedName("registrationCreatedAt") val registrationCreatedAt: String? = null,
     @SerializedName("registrationEndAt") val registrationEndAt: String? = null,
+    @SerializedName("publish") val publish: Boolean = false,
 )
 
 data class QuickFieldsConfigRequest(

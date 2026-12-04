@@ -44,6 +44,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.random.Random
 import java.util.Locale
 
+private const val MARKER_REFRESH_ERROR_DISPLAY_MILLIS = 2_200L
+
 class MapViewModel(
     application: Application
 ) : AndroidViewModel(application) {
@@ -73,6 +75,8 @@ class MapViewModel(
     )
     val trackingMode = TrackingModePreferences.mode
     private var markerLoadJob: Job? = null
+    private var markerRefreshJob: Job? = null
+    private var hasMapBeenActivated = false
     private var markerLoadRequestId = 0L
     private var detailLoadJob: Job? = null
     private var userFilterJob: Job? = null
@@ -143,6 +147,90 @@ class MapViewModel(
                     startPresenceUploadWorker()
                     startPresencePolling(refreshImmediately = true)
                 }
+            }
+        }
+    }
+
+    /** Refresh only remotely managed map data when returning to the map.
+     * USER markers are intentionally excluded because presence polling owns them.
+     */
+    fun onMapBecameActive() {
+        if (!hasMapBeenActivated) {
+            hasMapBeenActivated = true
+            return
+        }
+        when (_uiState.value.mode) {
+            MapMode.HOME -> refreshMarkersOnReturn(MarkerType.POI)
+            MapMode.EVENT -> refreshMarkersOnReturn(MarkerType.EVENT)
+            MapMode.SHOP, MapMode.POSTER -> Unit
+        }
+    }
+
+    private fun refreshMarkersOnReturn(type: MarkerType) {
+        if (markerRefreshJob?.isActive == true) return
+        markerRefreshJob = viewModelScope.launch {
+            // Let an initial/mode load finish first; never race two writers for the same cache.
+            markerLoadJob?.join()
+            if (!mapSessionActive || _uiState.value.mode == MapMode.POSTER) return@launch
+            val startState = _uiState.value
+            val expectedMode = startState.mode
+            if (type !in markerTypesForMode(expectedMode)) return@launch
+
+            _uiState.value = _uiState.value.copy(
+                isRefreshingMarkers = true,
+                markerRefreshError = false
+            )
+            val result = repository.getMarkers(
+                type,
+                eventCategoryId = if (type == MarkerType.EVENT) startState.activeEventCategoryId else null,
+                poiCategory = null
+            )
+
+            if (!mapSessionActive || _uiState.value.mode != expectedMode) {
+                _uiState.value = _uiState.value.copy(isRefreshingMarkers = false)
+                return@launch
+            }
+
+            result.onSuccess { fetched ->
+                val positioned = fetched.map(::positionMarker)
+                markerCache[type] = positioned
+                loadedMarkerTypes += type
+
+                val current = _uiState.value
+                val refreshedModeMarkers = markerTypesForMode(current.mode)
+                    .flatMap { markerCache[it].orEmpty() }
+                val selectedId = current.selectedMarkerId
+                val refreshedSelection = selectedId?.let { id ->
+                    refreshedModeMarkers.firstOrNull { it.id == id }
+                }
+                val selectionExists = selectedId == null || refreshedSelection != null
+                if (!selectionExists) {
+                    detailLoadJob?.cancel()
+                    detailLoadJob = null
+                }
+                updateState(
+                    markers = refreshedModeMarkers,
+                    selectedMarkerId = selectedId.takeIf { selectionExists },
+                    selectedMarkerOverride = refreshedSelection,
+                    selectedUserProfileOverride = current.selectedUserProfile.takeIf { selectionExists },
+                    selectedPoiInfoOverride = current.selectedPoiInfo.takeIf { selectionExists },
+                    selectedEventInfoOverride = current.selectedEventInfo.takeIf { selectionExists },
+                    isDetailLoading = current.isDetailLoading && selectionExists,
+                    detailErrorMessage = current.detailErrorMessage.takeIf { selectionExists },
+                    errorMessage = current.errorMessage
+                )
+                _uiState.value = _uiState.value.copy(
+                    isRefreshingMarkers = false,
+                    markerRefreshError = false
+                )
+            }.onFailure { error ->
+                Log.w("CampusMapMarkers", "Marker refresh failed type=$type", error)
+                _uiState.value = _uiState.value.copy(
+                    isRefreshingMarkers = false,
+                    markerRefreshError = true
+                )
+                delay(MARKER_REFRESH_ERROR_DISPLAY_MILLIS)
+                _uiState.value = _uiState.value.copy(markerRefreshError = false)
             }
         }
     }
@@ -487,10 +575,19 @@ class MapViewModel(
         }
     }
 
-    /** All mode changes enter through this transition and clear incompatible UI state. */
+    /**
+     * Selecting a different mode switches modes; tapping the active Home or Events
+     * mode again refreshes its remotely managed markers in place.
+     */
     fun selectMode(mode: MapMode) {
         if (_uiState.value.mode == mode) {
-            if (_uiState.value.errorMessage != null) loadMarkersForMode(mode)
+            when (mode) {
+                MapMode.HOME -> refreshMarkersOnReturn(MarkerType.POI)
+                MapMode.EVENT -> refreshMarkersOnReturn(MarkerType.EVENT)
+                MapMode.SHOP, MapMode.POSTER -> {
+                    if (_uiState.value.errorMessage != null) loadMarkersForMode(mode)
+                }
+            }
             return
         }
         loadMarkersForMode(mode)

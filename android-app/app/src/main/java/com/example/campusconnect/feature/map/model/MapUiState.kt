@@ -33,6 +33,8 @@ data class MapUiState(
     val joinedClubs: List<MapFilterOption> = emptyList(),
 
     val isLoading: Boolean = false,
+    val isRefreshingMarkers: Boolean = false,
+    val markerRefreshError: Boolean = false,
     val errorMessage: String? = null,
 
     val isDetailLoading: Boolean = false,

@@ -24,6 +24,7 @@ data class RegistrationDetailResponse(
 
 data class RegistrationMemberDetail(
     val userId: Int,
+    val registrationId: Int? = null,
     val quickFields: List<QuickFieldValue> = emptyList(),
     val individualAnswers: List<ResponseAnswer> = emptyList(),
 )
@@ -38,6 +39,8 @@ data class ResponseAnswer(
     val fieldLabel: String?,
     val fieldType: String?,
     val answer: String?,
+    /** Backend-defined order of the registration question. */
+    val fieldOrder: Int? = null,
 )
 
 /** Display name for a member tab: first word of the "Full Name" quick field. */

@@ -10,6 +10,7 @@ import jakarta.persistence.LockModeType;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -47,6 +48,25 @@ public interface EventRegistrationRepository
             Integer userId
     );
 
+    /** Fetches all team-leader registrations for an event in one query. */
+    List<EventRegistration> findByEventIdAndUserIdIn(
+            Integer eventId,
+            Collection<Integer> userIds
+    );
+
+    /** Returns one [teamId, registrationCount] row per team. */
+    @Query("""
+        SELECT r.team.id, COUNT(r.id)
+        FROM EventRegistration r
+        WHERE r.event.id = :eventId
+          AND r.team.id IN :teamIds
+        GROUP BY r.team.id
+        """)
+    List<Object[]> countRegistrationsByTeamIds(
+            @Param("eventId") Integer eventId,
+            @Param("teamIds") Collection<Integer> teamIds
+    );
+
     @Modifying
     @Query(value = """
         INSERT INTO event_registrations(event_id, user_id, status, submitted_at)
@@ -64,6 +84,49 @@ public interface EventRegistrationRepository
     @Query("select r from EventRegistration r where r.id = :registrationId")
     Optional<EventRegistration> findByIdForUpdate(@Param("registrationId") Integer registrationId);
 
+
+    /**
+     * Loads the selected registration and every to-one association needed by
+     * the host detail response in one query.
+     */
+    @Query("""
+        SELECT r
+        FROM EventRegistration r
+        JOIN FETCH r.event e
+        JOIN FETCH r.user u
+        LEFT JOIN FETCH u.profile p
+        LEFT JOIN FETCH p.hostelMetadata
+        LEFT JOIN FETCH r.team t
+        LEFT JOIN FETCH t.event
+        LEFT JOIN FETCH t.leader
+        WHERE r.id = :registrationId
+          AND e.id = :eventId
+        """)
+    Optional<EventRegistration> findDetailByIdAndEventId(
+            @Param("registrationId") Integer registrationId,
+            @Param("eventId") Integer eventId
+    );
+
+    /**
+     * Loads all members for one team with the user/profile data required by
+     * the response, avoiding per-member lazy-loading queries.
+     */
+    @Query("""
+        SELECT r
+        FROM EventRegistration r
+        JOIN FETCH r.user u
+        LEFT JOIN FETCH u.profile p
+        LEFT JOIN FETCH p.hostelMetadata
+        JOIN FETCH r.team t
+        LEFT JOIN FETCH t.leader
+        WHERE r.event.id = :eventId
+          AND t.id = :teamId
+        """)
+    List<EventRegistration> findTeamMembersWithDetails(
+            @Param("eventId") Integer eventId,
+            @Param("teamId") Integer teamId
+    );
+
     List<EventRegistration> findByEventIdAndTeamId(
             Integer eventId,
             Integer teamId
@@ -80,7 +143,10 @@ public interface EventRegistrationRepository
     @Query("""
     SELECT r
     FROM EventRegistration r
-    LEFT JOIN r.team t
+    LEFT JOIN FETCH r.team t
+    LEFT JOIN FETCH t.leader
+    LEFT JOIN FETCH r.user u
+    LEFT JOIN FETCH u.profile
     WHERE r.event.id = :eventId
       AND r.status <> com.campus.Campus_Connect.features.registration.entity.enums.RegistrationStatus.PENDING
       AND (

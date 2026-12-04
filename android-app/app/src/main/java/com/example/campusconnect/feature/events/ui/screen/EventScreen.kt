@@ -1,6 +1,8 @@
 package com.example.campusconnect.feature.events.ui.screen
 
 import android.os.Build
+import android.graphics.Paint
+import android.graphics.Typeface
 import androidx.activity.compose.BackHandler
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
@@ -33,6 +35,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -57,6 +61,7 @@ import com.example.campusconnect.feature.map.mapengine.MapCalibration
 import com.example.campusconnect.feature.map.mapengine.MapView
 import com.example.campusconnect.feature.map.mapengine.model.MapMarkerItem
 import com.example.campusconnect.feature.map.mapengine.model.MarkerType
+import com.example.campusconnect.feature.map.mapengine.rendering.MarkerCanvasPainter
 import com.example.campusconnect.feature.map.mapengine.rendering.StandardMarkerPainter
 import com.example.campusconnect.feature.map.mapengine.viewport.DEFAULT_ZOOM
 import com.example.campusconnect.feature.map.mapengine.viewport.MAP_IMAGE_HEIGHT
@@ -70,9 +75,49 @@ private data class EventMapMarker(
     override val y: Float,
     override val label: String,
     override val isSelected: Boolean,
-    val priority: Int
+    val priority: Int,
+    val isPendingPublication: Boolean
 ) : MapMarkerItem {
     override val type: MarkerType = MarkerType.EVENT
+}
+
+private object ManageEventMarkerPainter : MarkerCanvasPainter<EventMapMarker> {
+    override fun DrawScope.drawMarker(
+        marker: EventMapMarker,
+        screenX: Float,
+        screenY: Float,
+        zoom: Float,
+        showLabel: Boolean
+    ) {
+        with(StandardMarkerPainter) {
+            drawMarker(marker, screenX, screenY, zoom, showLabel)
+        }
+
+        if (marker.isPendingPublication) {
+            val badgeRadius = 10.dp.toPx()
+            val badgeCenter = Offset(
+                // Sit over the pin's upper-right shoulder, overlapping the pin
+                // instead of appearing as a separate floating marker.
+                x = screenX + 13.dp.toPx(),
+                y = screenY - 16.dp.toPx()
+            )
+
+            // White ring + red fill
+            drawCircle(Color.White, radius = badgeRadius + 2.dp.toPx(), center = badgeCenter)
+            drawCircle(Color(0xFFD32F2F), radius = badgeRadius, center = badgeCenter)
+
+            val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.WHITE
+                textSize = 14.dp.toPx()
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+            }
+            // True vertical centring
+            val fm = textPaint.fontMetrics
+            val baseline = badgeCenter.y - (fm.ascent + fm.descent) / 2f
+            drawContext.canvas.nativeCanvas.drawText("!", badgeCenter.x, baseline, textPaint)
+        }
+    }
 }
 
 @RequiresApi(Build.VERSION_CODES.N)
@@ -157,7 +202,8 @@ fun EventScreen(
                 y = point.y,
                 label = event.title,
                 isSelected = index == activeIndex,
-                priority = if (index == activeIndex) 2 else 0
+                priority = if (index == activeIndex) 2 else 0,
+                isPendingPublication = event.isPendingPublication
             )
         }
     }
@@ -211,7 +257,7 @@ fun EventScreen(
             viewportState = mapViewportState,
             markers = eventMapMarkers,
             markerPriority = { marker -> marker.priority },
-            markerPainter = StandardMarkerPainter,
+            markerPainter = ManageEventMarkerPainter,
             initialFocusPosition = Offset(
                 MAP_IMAGE_WIDTH / 2f,
                 MAP_IMAGE_HEIGHT / 2f

@@ -173,6 +173,7 @@ fun MapScreen(
         )
         if (mapIsActive) {
             viewModel.startPresenceSession()
+            viewModel.onMapBecameActive()
         } else {
             viewModel.stopPresenceSession()
             pendingRecenter = false
@@ -478,7 +479,27 @@ fun MapScreen(
                         trackingMode = trackingMode
                     )
                 }
-                if (mapIsActive && locationHint != null) {
+                val showMarkerRefreshMessage =
+                    uiState.isRefreshingMarkers || uiState.markerRefreshError
+                val showFloatingMessage = mapIsActive &&
+                    (showMarkerRefreshMessage || locationHint != null)
+                if (showFloatingMessage) {
+                    val dotsTransition = rememberInfiniteTransition(label = "marker_refresh_dots")
+                    val dotProgress by dotsTransition.animateFloat(
+                        initialValue = 1f,
+                        targetValue = 3f,
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(durationMillis = 650, easing = LinearEasing),
+                            repeatMode = RepeatMode.Restart
+                        ),
+                        label = "marker_refresh_dot_count"
+                    )
+                    val dotCount = dotProgress.toInt().coerceIn(1, 3)
+                    val floatingText = when {
+                        uiState.isRefreshingMarkers -> "LOADING FRESH MARKERS" + ".".repeat(dotCount)
+                        uiState.markerRefreshError -> "COULDN'T REFRESH MARKERS"
+                        else -> locationHint.orEmpty()
+                    }
                     Surface(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
@@ -488,9 +509,10 @@ fun MapScreen(
                         shadowElevation = 4.dp
                     ) {
                         Text(
-                            text = locationHint,
-                            color = TextDark,
-                            fontSize = 11.sp,
+                            text = floatingText,
+                            color = if (uiState.markerRefreshError) Color(0xFFB3261E) else TextDark,
+                            fontSize = if (showMarkerRefreshMessage) 10.sp else 11.sp,
+                            fontWeight = if (showMarkerRefreshMessage) FontWeight.SemiBold else FontWeight.Normal,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                         )
                     }
@@ -577,8 +599,16 @@ fun MapScreen(
                     selectedMode = uiState.mode,
                     shopEnabled = AppAccessPolicy.canUseShopMode(accountRole),
                     onModeSelected = { mode ->
-                        if ((mode != MapMode.SHOP || AppAccessPolicy.canUseShopMode(accountRole)) &&
-                            mode != uiState.mode && !cloudTransition.isRunning
+                        if (mode == uiState.mode) {
+                            // Re-tapping the selected Home/Events tab refreshes its
+                            // markers without running the mode transition animation.
+                            if (!cloudTransition.isRunning &&
+                                (mode == MapMode.HOME || mode == MapMode.EVENT)
+                            ) {
+                                viewModel.selectMode(mode)
+                            }
+                        } else if ((mode != MapMode.SHOP || AppAccessPolicy.canUseShopMode(accountRole)) &&
+                            !cloudTransition.isRunning
                         ) {
                             coroutineScope.launch {
                                 cloudTransition.run {

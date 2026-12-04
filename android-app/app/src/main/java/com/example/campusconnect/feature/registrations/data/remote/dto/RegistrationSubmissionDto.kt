@@ -33,5 +33,6 @@ data class RegistrationAnswerDto(
     @SerializedName("fieldId") val fieldId: Int?,
     @SerializedName("fieldLabel") val fieldLabel: String?,
     @SerializedName("fieldType") val fieldType: String?,
+    @SerializedName("fieldOrder") val fieldOrder: Int?,
     @SerializedName("answer") val answer: String?,
 )

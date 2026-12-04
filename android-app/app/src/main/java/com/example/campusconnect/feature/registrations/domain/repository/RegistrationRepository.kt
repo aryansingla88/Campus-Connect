@@ -11,6 +11,8 @@ import com.example.campusconnect.feature.registrations.model.QuestionScope
 interface RegistrationRepository {
     suspend fun loadSettings(eventId: Int): RegistrationConfigLoadResult
     suspend fun saveSettings(eventId: Int, settings: RegistrationSettings, exists: Boolean): Result<Unit>
+    /** Uses the existing configuration update API with an explicit publish intent. */
+    suspend fun publishSettings(eventId: Int, settings: RegistrationSettings): Result<Unit>
     suspend fun saveQuickFields(eventId: Int, mask: Long): Result<RegistrationSettings>
 
     /** Null scope loads organizer-configurable fields; a scope loads published participant questions. */

@@ -2,11 +2,17 @@
 
 package com.example.campusconnect.feature.events.ui.preview
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -15,12 +21,14 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -45,10 +53,10 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -101,24 +109,13 @@ private fun loopStartPage(index: Int, count: Int) = (LoopPages / 2) - ((LoopPage
 /**
  * Swipeable bottom-sheet event preview.
  *
- * Why this is NOT a ModalBottomSheet any more:
- * ModalBottomSheet lives in its own window, and the participants drawer used to
- * open in a second Dialog window on top of it. Two windows fighting over touch +
- * focus is what froze the sheet and made the nib vanish. Everything now lives in
- * the screen's own composition (scrim + sheet + nib here, drawer in EventScreen),
- * so nothing can block anything else.
- *
  * Fill the parent: call this inside a `Box(Modifier.fillMaxSize())`.
  *
  * Closing: tap the dimmed background, drag the sheet / handle / nib downward, or
  * press back. The nib opens the participants drawer when tapped.
  *
- * Pager sync strategy — avoids the feedback loop:
- *  • Marker tap  → [activeIndex] changes → [LaunchedEffect] scrolls pager
- *                  → we set markerTriggered = true so the settle callback
- *                    knows NOT to call [onPageChanged] for that scroll.
- *  • Pager swipe → settle detected via [snapshotFlow] when isScrollInProgress
- *                  → only calls [onPageChanged] when markerTriggered is false.
+ * The pending-publication warning lives INSIDE the sheet's column, so the sheet
+ * grows to fit it instead of floating over the map.
  */
 @Composable
 fun EventPreviewSheet(
@@ -142,14 +139,11 @@ fun EventPreviewSheet(
         initialPage = if (loop) loopStartPage(activeIndex.coerceIn(0, events.lastIndex), events.size) else 0,
         pageCount   = { if (events.size > 1) LoopPages else 1 }
     )
-    // Real event index behind the (virtual) current page.
     val realPage        = pagerState.currentPage % events.size
+    val currentEvent    = events[realPage]
     val scope           = rememberCoroutineScope()
-    // True while a marker-tap-initiated scroll is in flight.
-    // Prevents the settle observer from echoing the change back to the ViewModel.
     val markerTriggered = remember { mutableStateOf(false) }
 
-    // Always-fresh values for the long-lived collectors below.
     val latestActiveIndex by rememberUpdatedState(activeIndex.coerceIn(0, events.lastIndex))
     val latestEventCount  by rememberUpdatedState(events.size)
 
@@ -157,8 +151,6 @@ fun EventPreviewSheet(
     LaunchedEffect(activeIndex) {
         val n      = events.size
         val target = activeIndex.coerceIn(0, n - 1)
-        // Never fight a swipe/fling that is already moving the pager —
-        // that tug-of-war is what left it stuck between two pages.
         if (pagerState.isScrollInProgress) return@LaunchedEffect
         val current = pagerState.currentPage
         if (current % n != target) {
@@ -171,15 +163,12 @@ fun EventPreviewSheet(
                     animationSpec = tween(durationMillis = 350)
                 )
             } finally {
-                // finally → also reset if the user grabs the pager mid-animation
                 markerTriggered.value = false
             }
         }
     }
 
     // ── Pager swipe → update ViewModel ────────────────────────────────────────
-    // Report only when the pager is FULLY settled (not scrolling AND offset ≈ 0),
-    // and only if it differs from what the ViewModel already has — no echo loop.
     LaunchedEffect(pagerState) {
         snapshotFlow {
             if (!pagerState.isScrollInProgress && abs(pagerState.currentPageOffsetFraction) < 0.005f)
@@ -192,11 +181,11 @@ fun EventPreviewSheet(
         }
     }
 
-    // ── Sheet motion (all read inside graphicsLayer → no per-frame recomposition) ──
+    // ── Sheet motion ──────────────────────────────────────────────────────────
     val dismissDragPx = with(LocalDensity.current) { DismissDrag.toPx() }
     var containerHeightPx by remember { mutableStateOf(0) }
-    val enterFraction = remember { Animatable(1f) }   // 1 = fully below screen, 0 = resting
-    val dragOffsetPx  = remember { Animatable(0f) }   // finger drag / dismiss slide
+    val enterFraction = remember { Animatable(1f) }
+    val dragOffsetPx  = remember { Animatable(0f) }
     var isDismissing  by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { enterFraction.animateTo(0f, tween(300)) }
@@ -211,8 +200,6 @@ fun EventPreviewSheet(
         }
     }
 
-    // EventScreen owns back priority; turn its request into the sheet's normal
-    // animated dismissal so system back and swipe/tap close share the same path.
     var lastBackRequest by remember { mutableStateOf(backRequest) }
     LaunchedEffect(backRequest) {
         if (backRequest != lastBackRequest) {
@@ -233,18 +220,15 @@ fun EventPreviewSheet(
         else dragOffsetPx.animateTo(0f, tween(200))
     }
 
-    // 0 = sheet fully shown, 1 = fully off-screen (drives scrim + nib fade).
     val hiddenFraction: () -> Float = {
         val h = containerHeightPx
-        // The nib is screen-anchored and must remain visible even before the
-        // sheet reports its first measured height.
         if (h == 0) 0f
         else ((enterFraction.value * h + dragOffsetPx.value) / h).coerceIn(0f, 1f)
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
 
-        // ── Scrim: tap the background to close ────────────────────────────────
+        // ── Scrim ─────────────────────────────────────────────────────────────
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -257,14 +241,14 @@ fun EventPreviewSheet(
                 )
         )
 
-        // ── Nib + sheet move as one unit ──────────────────────────────────────
+        // ── Sheet ─────────────────────────────────────────────────────────────
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .onSizeChanged { containerHeightPx = it.height }
                 .graphicsLayer {
-                    alpha = if (containerHeightPx == 0) 0f else 1f   // hide until measured
+                    alpha = if (containerHeightPx == 0) 0f else 1f
                     translationY = enterFraction.value * containerHeightPx + dragOffsetPx.value
                 }
         ) {
@@ -302,7 +286,6 @@ fun EventPreviewSheet(
                     HorizontalPager(
                         state    = pagerState,
                         modifier = Modifier.fillMaxWidth(),
-                        // One page per swipe — with a looping pager a hard fling must not skip around.
                         flingBehavior = PagerDefaults.flingBehavior(
                             state             = pagerState,
                             pagerSnapDistance = PagerSnapDistance.atMost(1)
@@ -311,13 +294,20 @@ fun EventPreviewSheet(
                         EventCard(event = events[page % events.size])
                     }
 
-                    // ── Action buttons ────────────────────────────────────────
-                    val currentEvent = events[realPage]
+                    // ── Pending publication warning (inside the sheet) ────────
+                    AnimatedVisibility(
+                        visible = currentEvent.isPendingPublication,
+                        enter   = expandVertically() + fadeIn(),
+                        exit    = shrinkVertically() + fadeOut()
+                    ) {
+                        PendingSetupBanner(onCompleteSetup = { onRegistration(currentEvent) })
+                    }
 
+                    // ── Action buttons ────────────────────────────────────────
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         ActionBtn(
@@ -327,10 +317,12 @@ fun EventPreviewSheet(
                             modifier = Modifier.weight(1f)
                         )
                         ActionBtn(
-                            icon     = Icons.Default.PersonAdd,
-                            label    = "Registration",
-                            onClick  = { onRegistration(currentEvent) },
-                            modifier = Modifier.weight(1f)
+                            icon         = Icons.Default.PersonAdd,
+                            label        = "Registration",
+                            onClick      = { onRegistration(currentEvent) },
+                            modifier     = Modifier.weight(1f),
+                            warningBadge = currentEvent.isPendingPublication,
+                            subLabel     = if (currentEvent.isPendingPublication) " Setup" else null
                         )
                         ActionBtn(
                             icon     = Icons.Default.Chat,
@@ -366,7 +358,7 @@ fun EventPreviewSheet(
                             onClick = {
                                 val target = pagerState.currentPage - 1
                                 if (loop) scope.launch {
-                                    markerTriggered.value = false   // user-initiated
+                                    markerTriggered.value = false
                                     pagerState.animateScrollToPage(target, animationSpec = tween(300))
                                 }
                             },
@@ -395,7 +387,7 @@ fun EventPreviewSheet(
                             onClick = {
                                 val target = pagerState.currentPage + 1
                                 if (loop) scope.launch {
-                                    markerTriggered.value = false   // user-initiated
+                                    markerTriggered.value = false
                                     pagerState.animateScrollToPage(target, animationSpec = tween(300))
                                 }
                             },
@@ -415,19 +407,11 @@ fun EventPreviewSheet(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment     = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            Icons.Default.SwapHoriz, null,
-                            tint     = HintColor,
-                            modifier = Modifier.size(16.dp)
-                        )
+                        Icon(Icons.Default.SwapHoriz, null, tint = HintColor, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Swipe to browse all events", fontSize = 12.sp, color = HintColor)
                         Spacer(Modifier.width(6.dp))
-                        Icon(
-                            Icons.Default.SwapHoriz, null,
-                            tint     = HintColor,
-                            modifier = Modifier.size(16.dp)
-                        )
+                        Icon(Icons.Default.SwapHoriz, null, tint = HintColor, modifier = Modifier.size(16.dp))
                     }
 
                     Spacer(Modifier.height(8.dp))
@@ -437,7 +421,6 @@ fun EventPreviewSheet(
         }
 
         // ── Participants nib: right edge, centre of the screen ────────────────
-        // Tap → open drawer. Drag down → closes the preview (same drag as the sheet).
         val nibAlpha by animateFloatAsState(
             targetValue   = if (participantsOpen) 0f else 1f,
             animationSpec = tween(180),
@@ -462,6 +445,62 @@ fun EventPreviewSheet(
                 Icons.Default.Group,
                 contentDescription = "Open participants",
                 tint = Color.White,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
+}
+
+// ─── PendingSetupBanner ──────────────────────────────────────────────────────
+
+@Composable
+private fun PendingSetupBanner(onCompleteSetup: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 14.dp, end = 14.dp, top = 12.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFFFFF3E0))
+            .height(IntrinsicSize.Min)
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(horizontal = 12.dp)
+                .size(22.dp)
+                .background(Color(0xFFD32F2F), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("!", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        }
+        VerticalDivider(color = Color(0xFFF2D3B0))
+        Text(
+            text = "Complete registration setup to publish this event or change its registration type.",
+            color = Color(0xFF2A2A2A),
+            fontSize = 11.sp,
+            lineHeight = 14.sp,
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 10.dp)
+        )
+        VerticalDivider(color = Color(0xFFF2D3B0))
+        Row(
+            modifier = Modifier
+                .clickable(onClick = onCompleteSetup)
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Complete\nsetup",
+                color = OrangePrimary,
+                fontSize = 12.sp,
+                lineHeight = 15.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Icon(
+                Icons.Default.ChevronRight, null,
+                tint = OrangePrimary,
                 modifier = Modifier.size(18.dp)
             )
         }
@@ -570,7 +609,7 @@ private fun EventCard(event: Event) {
 
             Spacer(Modifier.height(8.dp))
 
-            MetaRow(Icons.Default.DateRange,  event.date.ifBlank { "Date TBD" })
+            MetaRow(Icons.Default.DateRange, event.date.ifBlank { "Date TBD" })
             MetaRow(
                 icon = Icons.Default.Schedule,
                 text = buildString {
@@ -607,25 +646,64 @@ private fun ActionBtn(
     modifier: Modifier = Modifier,
     iconTint: Color = Color.White,
     bgColor: Color  = OrangePrimary,
+    warningBadge: Boolean = false,
+    subLabel: String? = null,
 ) {
-    Column(
-        modifier              = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(bgColor)
-            .padding(vertical = 10.dp, horizontal = 4.dp),
-        horizontalAlignment   = Alignment.CenterHorizontally,
-        verticalArrangement   = Arrangement.spacedBy(4.dp)
-    ) {
-        IconButton(onClick = onClick, modifier = Modifier.size(24.dp)) {
+    Box(modifier = modifier) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(72.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(bgColor)
+                .clickable(onClick = onClick)
+                .padding(vertical = 8.dp, horizontal = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
             Icon(icon, contentDescription = label, tint = iconTint, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text       = label,
+                fontSize   = 10.sp,
+                fontWeight = FontWeight.Medium,
+                color      = iconTint,
+                maxLines   = 1,
+                overflow   = TextOverflow.Ellipsis
+            )
+            if (subLabel != null) {
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text       = subLabel,
+                    fontSize   = 8.sp,
+                    lineHeight = 9.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color      = OrangePrimary,
+                    maxLines   = 1,
+                    modifier   = Modifier
+                        .background(Color.White, RoundedCornerShape(50))
+                        .padding(horizontal = 6.dp, vertical = 1.dp)
+                )
+            }
         }
-        Text(
-            text       = label,
-            fontSize   = 10.sp,
-            fontWeight = FontWeight.Medium,
-            color      = iconTint,
-            maxLines   = 1,
-            overflow   = TextOverflow.Ellipsis
-        )
+        if (warningBadge) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 3.dp, y = (-3).dp)
+                    .size(16.dp)
+                    .background(Color(0xFFD32F2F), CircleShape)
+                    .border(2.dp, Color.White, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "!",
+                    color = Color.White,
+                    fontSize = 9.sp,
+                    lineHeight = 9.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
     }
 }

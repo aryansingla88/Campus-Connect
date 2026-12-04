@@ -156,6 +156,12 @@ class EventViewModel(application: Application) : AndroidViewModel(application) {
         if (nextFilter == EventFilter.SHARED) loadSharedEvents()
     }
 
+    /** Refresh both management tabs after registration setup is published. */
+    fun refreshManagedEvents() {
+        loadMyEvents()
+        loadSharedEvents()
+    }
+
     private fun loadSharedEvents() {
         viewModelScope.launch {
             repository.getSharedEvents()

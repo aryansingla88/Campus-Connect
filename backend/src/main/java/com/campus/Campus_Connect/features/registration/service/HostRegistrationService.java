@@ -4,6 +4,7 @@ import com.campus.Campus_Connect.common.response.ApiResponse;
 import com.campus.Campus_Connect.common.security.SecurityUtils;
 import com.campus.Campus_Connect.features.auth.entity.User;
 import com.campus.Campus_Connect.features.event.entity.Event;
+import com.campus.Campus_Connect.features.event.entity.enums.ApprovalStatus;
 import com.campus.Campus_Connect.features.event.entity.EventTeam;
 import com.campus.Campus_Connect.features.event.repository.EventRepository;
 import com.campus.Campus_Connect.features.event.repository.EventTeamRepository;
@@ -64,6 +65,9 @@ public class HostRegistrationService {
         String valErr = validateConfigRequest(request);
         if (valErr != null) return ApiResponse.failure(valErr);
 
+        String publishErr = validatePublishRequest(eventId, request);
+        if (publishErr != null) return ApiResponse.failure(publishErr);
+
         RegistrationConfig config = configRepository.findByEventId(eventId).orElse(null);
         if (config == null) {
             config = RegistrationConfig.builder()
@@ -85,7 +89,13 @@ public class HostRegistrationService {
         }
 
         config = configRepository.save(config);
-        return ApiResponse.success(toConfigResponse(config), "Registration configuration created successfully.");
+        if (Boolean.TRUE.equals(request.getPublish())) {
+            event.setApprovalStatus(ApprovalStatus.VERIFIED);
+            eventRepository.save(event);
+        }
+        return ApiResponse.success(toConfigResponse(config), Boolean.TRUE.equals(request.getPublish())
+                ? "Registration configuration published successfully."
+                : "Registration configuration created successfully.");
     }
 
     @Transactional
@@ -97,6 +107,9 @@ public class HostRegistrationService {
         String valErr = validateConfigRequest(request);
         if (valErr != null) return ApiResponse.failure(valErr);
 
+        String publishErr = validatePublishRequest(eventId, request);
+        if (publishErr != null) return ApiResponse.failure(publishErr);
+
         RegistrationConfig config = configRepository.findByEventId(eventId).orElse(null);
         if (config == null) {
             config = RegistrationConfig.builder()
@@ -118,7 +131,13 @@ public class HostRegistrationService {
         }
 
         config = configRepository.save(config);
-        return ApiResponse.success(toConfigResponse(config), "Registration configuration updated successfully.");
+        if (Boolean.TRUE.equals(request.getPublish())) {
+            event.setApprovalStatus(ApprovalStatus.VERIFIED);
+            eventRepository.save(event);
+        }
+        return ApiResponse.success(toConfigResponse(config), Boolean.TRUE.equals(request.getPublish())
+                ? "Registration configuration published successfully."
+                : "Registration configuration updated successfully.");
     }
 
     @Transactional
@@ -141,20 +160,46 @@ public class HostRegistrationService {
         return ApiResponse.success(toConfigResponse(config), "Quick Fields configuration updated successfully.");
     }
 
+    private String validatePublishRequest(Integer eventId, RegistrationConfigRequest request) {
+        if (request == null || !Boolean.TRUE.equals(request.getPublish())) {
+            return null;
+        }
+
+        boolean hasActiveQuestion = !fieldRepository
+                .findByEventIdAndDeletedAtIsNullOrderByFieldOrderAsc(eventId)
+                .isEmpty();
+        if (!hasActiveQuestion) {
+            return "Add at least one registration question before publishing.";
+        }
+        return null;
+    }
+
     private String validateConfigRequest(RegistrationConfigRequest request) {
+        if (request == null) {
+            return "Registration configuration is required.";
+        }
         if (request.getMinTeamMembers() == null || request.getMinTeamMembers() < 1) {
             return "minTeamMembers must be greater than or equal to 1.";
         }
-        if (request.getMaxTeamMembers() == null || request.getMaxTeamMembers() < request.getMinTeamMembers()) {
+        if (request.getMaxTeamMembers() == null || request.getMaxTeamMembers() < 1) {
+            return "maxTeamMembers must be greater than or equal to 1.";
+        }
+        if (request.getMaxTeamMembers() < request.getMinTeamMembers()) {
             return "maxTeamMembers must be greater than or equal to minTeamMembers.";
         }
         // Valid modes:
         // 1. Individual only: min == 1, max == 1
         // 2. Individual + Team: min == 1, max > 1
         // 3. Team only: min >= 2, max >= min
-        // Note: min > 1 with max < min is already guarded by maxTeamMembers < minTeamMembers.
         if (!QuickFieldMask.isValidMask(request.getQuickFieldMask())) {
             return "Invalid quickFieldMask provided.";
+        }
+        // The start/end timestamps are optional. When both are supplied, the
+        // registration end must be strictly later than its start.
+        if (request.getRegistrationCreatedAt() != null
+                && request.getRegistrationEndAt() != null
+                && !request.getRegistrationEndAt().isAfter(request.getRegistrationCreatedAt())) {
+            return "registrationEndAt must be later than registrationCreatedAt.";
         }
         return null;
     }
@@ -196,64 +241,43 @@ public class HostRegistrationService {
             List<RegistrationFieldRequest> requests) {
 
         Event event = eventRepository.findById(eventId).orElse(null);
-
         if (event == null) {
             return ApiResponse.failure("Event not found.");
         }
-
         if (!isOrganizer(event)) {
             return ApiResponse.failure(
                     "Only the event organizer can manage registration fields."
             );
         }
-
         if (requests == null) {
             return ApiResponse.failure("Registration fields are required.");
         }
 
-        List<RegistrationField> savedFields = new java.util.ArrayList<>();
+        // Validate the complete payload before performing any database writes.
+        String validationError = validateAllFieldRequests(requests);
+        if (validationError != null) {
+            return ApiResponse.failure(validationError);
+        }
 
+        List<RegistrationField> savedFields = new ArrayList<>();
         for (RegistrationFieldRequest request : requests) {
-
-            String validationError = validateFieldRequest(request);
-
-            if (validationError != null) {
-                return ApiResponse.failure(validationError);
-            }
-
             RegistrationField field = RegistrationField.builder()
                     .event(event)
                     .fieldLabel(request.getFieldLabel())
                     .fieldType(request.getFieldType())
-                    .required(
-                            request.getRequired() != null
-                                    ? request.getRequired()
-                                    : false
-                    )
+                    .required(request.getRequired() != null && request.getRequired())
                     .placeholder(request.getPlaceholder())
-                    .fieldOrder(
-                            request.getFieldOrder() != null
-                                    ? request.getFieldOrder()
-                                    : 0
-                    )
-                    .individual(
-                            request.getIndividual() != null
-                                    ? request.getIndividual()
-                                    : true
-                    )
+                    .fieldOrder(request.getFieldOrder() != null ? request.getFieldOrder() : 0)
+                    .individual(request.getIndividual() == null || request.getIndividual())
                     .build();
 
             field = fieldRepository.save(field);
-
             saveOptions(field, request.getOptions());
-
             savedFields.add(field);
         }
 
         return ApiResponse.success(
-                savedFields.stream()
-                        .map(this::toFieldResponse)
-                        .toList(),
+                savedFields.stream().map(this::toFieldResponse).toList(),
                 "Registration fields created successfully."
         );
     }
@@ -264,139 +288,184 @@ public class HostRegistrationService {
             List<RegistrationFieldRequest> requests) {
 
         Event event = eventRepository.findById(eventId).orElse(null);
-
         if (event == null) {
             return ApiResponse.failure("Event not found.");
         }
-
         if (!isOrganizer(event)) {
             return ApiResponse.failure(
                     "Only the event organizer can manage registration fields."
             );
         }
-
         if (requests == null) {
             return ApiResponse.failure("Registration fields are required.");
         }
 
-        List<RegistrationField> existingFields =
-                fieldRepository
-                        .findByEventIdAndDeletedAtIsNullOrderByFieldOrderAsc(eventId);
+        // Validate every field and reject duplicate IDs before loading anything
+        // that will subsequently be mutated.
+        String validationError = validateAllFieldRequests(requests);
+        if (validationError != null) {
+            return ApiResponse.failure(validationError);
+        }
 
         Set<Integer> submittedIds = new HashSet<>();
-        List<RegistrationField> savedFields = new java.util.ArrayList<>();
-
         for (RegistrationFieldRequest request : requests) {
-
-            String validationError = validateFieldRequest(request);
-
-            if (validationError != null) {
-                return ApiResponse.failure(validationError);
+            if (request.getId() != null && !submittedIds.add(request.getId())) {
+                return ApiResponse.failure(
+                        "Duplicate registration field ID: " + request.getId()
+                );
             }
+        }
 
+        List<RegistrationField> existingFields =
+                fieldRepository.findByEventIdAndDeletedAtIsNullOrderByFieldOrderAsc(eventId);
+        Map<Integer, RegistrationField> existingFieldsById = existingFields.stream()
+                .collect(Collectors.toMap(RegistrationField::getId, field -> field));
+
+        // Resolve and authorize every submitted ID before the first write.
+        for (Integer submittedId : submittedIds) {
+            if (!existingFieldsById.containsKey(submittedId)) {
+                return ApiResponse.failure("Registration field not found: " + submittedId);
+            }
+        }
+
+        List<RegistrationField> savedFields = new ArrayList<>();
+        for (RegistrationFieldRequest request : requests) {
             RegistrationField field;
-
             if (request.getId() != null) {
-
-                field = fieldRepository
-                        .findByIdAndEventIdAndDeletedAtIsNull(
-                                request.getId(),
-                                eventId
-                        )
-                        .orElse(null);
-
-                if (field == null) {
-                    return ApiResponse.failure(
-                            "Registration field not found: "
-                                    + request.getId()
-                    );
-                }
-
-                submittedIds.add(field.getId());
-
+                field = existingFieldsById.get(request.getId());
             } else {
-
-                field = RegistrationField.builder()
-                        .event(event)
-                        .build();
+                field = RegistrationField.builder().event(event).build();
             }
 
             field.setFieldLabel(request.getFieldLabel());
             field.setFieldType(request.getFieldType());
-            field.setRequired(
-                    request.getRequired() != null
-                            ? request.getRequired()
-                            : false
-            );
+            field.setRequired(request.getRequired() != null && request.getRequired());
             field.setPlaceholder(request.getPlaceholder());
-            field.setFieldOrder(
-                    request.getFieldOrder() != null
-                            ? request.getFieldOrder()
-                            : 0
-            );
-            field.setIndividual(
-                    request.getIndividual() != null
-                            ? request.getIndividual()
-                            : true
-            );
+            field.setFieldOrder(request.getFieldOrder() != null ? request.getFieldOrder() : 0);
+            field.setIndividual(request.getIndividual() == null || request.getIndividual());
             field.setDeletedAt(null);
 
             field = fieldRepository.save(field);
 
             optionRepository.deleteAll(
-                    optionRepository.findByFieldIdOrderByOptionOrderAsc(
-                            field.getId()
-                    )
+                    optionRepository.findByFieldIdOrderByOptionOrderAsc(field.getId())
             );
-
             saveOptions(field, request.getOptions());
-
             savedFields.add(field);
         }
 
-        // Anything that existed before but is no longer submitted
-        // is soft deleted.
+        // The update endpoint uses full-replacement semantics: omitted active
+        // fields are soft-deleted after all submitted fields have been applied.
         for (RegistrationField existing : existingFields) {
-
             if (!submittedIds.contains(existing.getId())) {
-
-                boolean stillSubmitted =
-                        requests.stream()
-                                .anyMatch(request ->
-                                        request.getId() != null
-                                                && request.getId().equals(existing.getId())
-                                );
-
-                if (!stillSubmitted) {
-                    existing.setDeletedAt(LocalDateTime.now());
-                    fieldRepository.save(existing);
-                }
+                existing.setDeletedAt(LocalDateTime.now());
+                fieldRepository.save(existing);
             }
         }
 
         return ApiResponse.success(
-                savedFields.stream()
-                        .map(this::toFieldResponse)
-                        .toList(),
+                savedFields.stream().map(this::toFieldResponse).toList(),
                 "Registration fields updated successfully."
         );
     }
 
-    private String validateFieldRequest(
-            RegistrationFieldRequest request) {
+    private String validateAllFieldRequests(List<RegistrationFieldRequest> requests) {
+        for (int index = 0; index < requests.size(); index++) {
+            String validationError = validateFieldRequest(requests.get(index));
+            if (validationError != null) {
+                return "Field " + (index + 1) + ": " + validationError;
+            }
+        }
+        return null;
+    }
 
+    private static final Set<String> SUPPORTED_FIELD_TYPES = Set.of(
+            "TEXT",
+            "TEXTAREA",
+            "LONG_TEXT",
+            "PARAGRAPH",
+            "NUMBER",
+            "PHONE",
+            "SELECT",
+            "DROPDOWN",
+            "MULTISELECT",
+            "DATE"
+    );
+
+    private static final Set<String> CHOICE_FIELD_TYPES = Set.of(
+            "SELECT",
+            "DROPDOWN",
+            "MULTISELECT"
+    );
+
+    private String validateFieldRequest(RegistrationFieldRequest request) {
         if (request == null) {
             return "Registration field cannot be null.";
         }
 
-        if (request.getFieldLabel() == null
-                || request.getFieldLabel().isBlank()) {
+        String label = request.getFieldLabel();
+        if (label == null || label.isBlank()) {
             return "Field label is required.";
         }
+        label = label.trim();
+        if (label.length() > 255) {
+            return "Field label cannot exceed 255 characters.";
+        }
 
-        if (request.getFieldType() == null
-                || request.getFieldType().isBlank()) {
+        String rawType = request.getFieldType();
+        if (rawType == null || rawType.isBlank()) {
             return "Field type is required.";
+        }
+        String type = rawType.trim().toUpperCase(Locale.ROOT);
+        if (!SUPPORTED_FIELD_TYPES.contains(type)) {
+            return "Unsupported registration field type: " + rawType;
+        }
+
+        String placeholder = request.getPlaceholder();
+        if (placeholder != null && placeholder.trim().length() > 255) {
+            return "Placeholder cannot exceed 255 characters.";
+        }
+
+        if (request.getFieldOrder() != null && request.getFieldOrder() < 0) {
+            return "Field order cannot be negative.";
+        }
+
+        List<RegistrationFieldRequest.Option> options = request.getOptions();
+        if (CHOICE_FIELD_TYPES.contains(type)) {
+            if (options == null || options.isEmpty()) {
+                return "At least one option is required for " + type + " questions.";
+            }
+
+            Set<String> normalizedOptions = new HashSet<>();
+            for (RegistrationFieldRequest.Option option : options) {
+                if (option == null || option.getOptionValue() == null
+                        || option.getOptionValue().isBlank()) {
+                    return "Choice question options cannot be empty.";
+                }
+
+                String value = option.getOptionValue().trim();
+                if (value.length() > 255) {
+                    return "Question options cannot exceed 255 characters.";
+                }
+                if (!normalizedOptions.add(value.toLowerCase(Locale.ROOT))) {
+                    return "Duplicate question option: " + value;
+                }
+            }
+        } else if (options != null && !options.isEmpty()) {
+            return "Options are only allowed for SELECT, DROPDOWN, and MULTISELECT questions.";
+        }
+
+        // Normalize accepted values before persistence. Option order is assigned
+        // sequentially by saveOptions(), rather than trusting client-supplied order.
+        request.setFieldLabel(label);
+        request.setFieldType(type);
+        request.setPlaceholder(placeholder == null ? null : placeholder.trim());
+        if (options != null) {
+            for (RegistrationFieldRequest.Option option : options) {
+                if (option != null && option.getOptionValue() != null) {
+                    option.setOptionValue(option.getOptionValue().trim());
+                }
+            }
         }
 
         return null;
@@ -429,22 +498,73 @@ public class HostRegistrationService {
             );
         }
 
-        for (EventTeam team : teamRepository.findAllByEvent_Id(eventId)) {
-            EventRegistration leaderRegistration = registrationRepository
-                    .findByEventIdAndUserId(eventId, team.getLeader().getId()).orElse(null);
-            if (leaderRegistration == null || leaderRegistration.getTeam() == null
-                    || !leaderRegistration.getTeam().getId().equals(team.getId())) {
-                return ApiResponse.failure("A team has an invalid leader registration association. Team ID: " + team.getId());
+        // Load all teams once, then resolve every leader registration in one
+        // batched query instead of issuing one query per team.
+        List<EventTeam> teams = teamRepository.findAllByEvent_Id(eventId);
+
+        List<Integer> leaderIds = teams.stream()
+                .map(EventTeam::getLeader)
+                .filter(Objects::nonNull)
+                .map(User::getId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+
+        Map<Integer, EventRegistration> registrationsByLeaderId =
+                leaderIds.isEmpty()
+                        ? Map.of()
+                        : registrationRepository
+                                .findByEventIdAndUserIdIn(eventId, leaderIds)
+                                .stream()
+                                .filter(registration -> registration.getUser() != null
+                                        && registration.getUser().getId() != null)
+                                .collect(Collectors.toMap(
+                                        registration -> registration.getUser().getId(),
+                                        registration -> registration,
+                                        (first, ignored) -> first
+                                ));
+
+        for (EventTeam team : teams) {
+            User leader = team.getLeader();
+            EventRegistration leaderRegistration = leader == null
+                    || leader.getId() == null
+                    ? null
+                    : registrationsByLeaderId.get(leader.getId());
+
+            if (leaderRegistration == null
+                    || leaderRegistration.getTeam() == null
+                    || !Objects.equals(leaderRegistration.getTeam().getId(), team.getId())) {
+                return ApiResponse.failure(
+                        "A team has an invalid leader registration association. Team ID: "
+                                + team.getId());
             }
         }
+
+        // Fetch all team member counts with one grouped query. Empty IN clauses
+        // are avoided when the event has no teams.
+        List<Integer> teamIds = teams.stream()
+                .map(EventTeam::getId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+
+        Map<Integer, Long> teamCounts = teamIds.isEmpty()
+                ? Map.of()
+                : registrationRepository.countRegistrationsByTeamIds(eventId, teamIds)
+                        .stream()
+                        .filter(row -> row != null && row.length >= 2 && row[0] != null)
+                        .collect(Collectors.toMap(
+                                row -> ((Number) row[0]).intValue(),
+                                row -> ((Number) row[1]).longValue(),
+                                (first, ignored) -> first
+                        ));
 
         List<EventRegistration> registrations =
                 registrationRepository.findShortRegistrations(eventId);
 
-        List<RegistrationShortResponse> response =
-                registrations.stream()
-                        .map(this::toShortResponse)
-                        .toList();
+        List<RegistrationShortResponse> response = registrations.stream()
+                .map(registration -> toShortResponse(registration, teamCounts))
+                .toList();
 
         return ApiResponse.success(
                 response,
@@ -485,7 +605,7 @@ public class HostRegistrationService {
 
         EventRegistration registration =
                 registrationRepository
-                        .findByIdAndEventId(registrationId, eventId)
+                        .findDetailByIdAndEventId(registrationId, eventId)
                         .orElse(null);
 
         if (registration == null) {
@@ -495,24 +615,71 @@ public class HostRegistrationService {
             return ApiResponse.failure("Draft registrations are not submitted responses.");
         }
 
+        EventTeam team = registration.getTeam();
+        List<EventRegistration> members;
+        EventRegistration answerOwner = registration;
+
+        if (team == null) {
+            members = List.of(registration);
+        } else {
+            if (team.getLeader() == null || team.getLeader().getId() == null) {
+                return ApiResponse.failure(
+                        "The team's leader association is invalid."
+                );
+            }
+
+            if (team.getEvent() == null
+                    || !Objects.equals(team.getEvent().getId(), eventId)) {
+                return ApiResponse.failure(
+                        "The team is not associated with this event."
+                );
+            }
+
+            members = new ArrayList<>(
+                    registrationRepository.findTeamMembersWithDetails(
+                            eventId, team.getId())
+            );
+
+            Integer leaderId = team.getLeader().getId();
+            answerOwner = members.stream()
+                    .filter(member -> member.getUser() != null
+                            && Objects.equals(member.getUser().getId(), leaderId)
+                            && member.getTeam() != null
+                            && Objects.equals(member.getTeam().getId(), team.getId()))
+                    .findFirst()
+                    .orElse(null);
+
+            if (answerOwner == null) {
+                return ApiResponse.failure(
+                        "The team's leader registration is missing or inconsistent."
+                );
+            }
+
+            // Keep the leader first because the Android team-detail UI treats
+            // the first member as the team leader. List.sort is stable, so the
+            // relative order of the remaining members is preserved.
+            members.sort(Comparator.comparing(
+                    member -> !Objects.equals(
+                            member.getUser() == null ? null : member.getUser().getId(),
+                            leaderId)
+            ));
+        }
+
         return ApiResponse.success(
-                toDetailResponse(registration),
+                toDetailResponse(registration, members, answerOwner),
                 "Registration fetched successfully."
         );
     }
 
 
     private RegistrationShortResponse toShortResponse(
-            EventRegistration registration) {
+            EventRegistration registration,
+            Map<Integer, Long> teamCounts) {
 
         EventTeam team = registration.getTeam();
 
         if (team != null) {
-            long memberCount =
-                    registrationRepository.countByEventIdAndTeamId(
-                            registration.getEvent().getId(),
-                            team.getId()
-                    );
+            long memberCount = teamCounts.getOrDefault(team.getId(), 0L);
 
             return RegistrationShortResponse.builder()
                     .registrationId(registration.getId())
@@ -553,28 +720,11 @@ public class HostRegistrationService {
 
 
     private RegistrationDetailResponse toDetailResponse(
-            EventRegistration registration) {
+            EventRegistration registration,
+            List<EventRegistration> members,
+            EventRegistration answerOwner) {
 
-        EventTeam team = registration.getTeam();
         Integer eventId = registration.getEvent().getId();
-
-        List<EventRegistration> members =
-                team == null
-                        ? List.of(registration)
-                        : registrationRepository.findByEventIdAndTeamId(
-                        eventId, team.getId());
-
-        // Find the registration responsible for shared/team answers.
-        EventRegistration answerOwner = registration;
-
-        if (team != null && team.getLeader() != null) {
-            answerOwner = members.stream()
-                    .filter(member -> member.getUser() != null
-                            && team.getLeader().getId()
-                            .equals(member.getUser().getId()))
-                    .findFirst()
-                    .orElse(registration);
-        }
 
         List<Integer> registrationIds = members.stream()
                 .map(EventRegistration::getId)
@@ -586,7 +736,7 @@ public class HostRegistrationService {
                 registrationIds.isEmpty()
                         ? Map.of()
                         : answerRepository
-                        .findByIdRegistrationIdIn(registrationIds)
+                        .findByRegistrationIdsWithFields(registrationIds)
                         .stream()
                         .collect(Collectors.groupingBy(
                                 answer -> answer.getId()
@@ -643,6 +793,7 @@ public class HostRegistrationService {
                         .toList();
 
         return RegistrationDetailResponse.Member.builder()
+                .registrationId(registration.getId())
                 .userId(user.getId())
                 .quickFields(getQuickFields(user, quickFieldMask))
                 .individualAnswers(individualAnswers)
@@ -656,6 +807,7 @@ public class HostRegistrationService {
                 .fieldId(answer.getField().getId())
                 .fieldLabel(answer.getField().getFieldLabel())
                 .fieldType(answer.getField().getFieldType())
+                .fieldOrder(answer.getField().getFieldOrder())
                 .answer(answer.getAnswer())
                 .build();
     }
@@ -812,11 +964,12 @@ public class HostRegistrationService {
 
     private void saveOptions(RegistrationField field, List<RegistrationFieldRequest.Option> options) {
         if (options == null) return;
-        for (RegistrationFieldRequest.Option req : options) {
+        for (int index = 0; index < options.size(); index++) {
+            RegistrationFieldRequest.Option req = options.get(index);
             optionRepository.save(RegistrationFieldOption.builder()
                     .field(field)
                     .optionValue(req.getOptionValue())
-                    .optionOrder(req.getOptionOrder() != null ? req.getOptionOrder() : 0)
+                    .optionOrder(index)
                     .build());
         }
     }
