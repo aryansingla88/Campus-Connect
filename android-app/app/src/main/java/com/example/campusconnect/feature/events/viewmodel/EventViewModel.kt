@@ -42,6 +42,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 class EventViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -70,6 +74,9 @@ class EventViewModel(application: Application) : AndroidViewModel(application) {
         MutableStateFlow<List<Club>>(emptyList())
 
     val clubs: StateFlow<List<Club>> = _clubs
+
+    private val _myClubs = MutableStateFlow<List<Club>>(emptyList())
+    val myClubs: StateFlow<List<Club>> = _myClubs
 
     private val _categories =
         MutableStateFlow<List<EventCategory>>(emptyList())
@@ -201,6 +208,18 @@ class EventViewModel(application: Application) : AndroidViewModel(application) {
                 println(
                     "CURRENT USER API ERROR: ${e.message}"
                 )
+            }
+        }
+    }
+
+    fun loadMyClubs() {
+        viewModelScope.launch {
+            try {
+                _myClubs.value = clubRepository.getMyClubs()
+                println("MY CLUBS API SUCCESS: ${_myClubs.value.size} clubs")
+            } catch (e: Exception) {
+                println("MY CLUBS API ERROR: ${e.message}")
+                _myClubs.value = emptyList()
             }
         }
     }
@@ -610,6 +629,8 @@ class EventViewModel(application: Application) : AndroidViewModel(application) {
                 _clubs.value = emptyList()
             }
 
+            loadMyClubs()
+
             println("EVENT VIEWMODEL INIT STARTED")
 
             try {
@@ -660,13 +681,19 @@ class EventViewModel(application: Application) : AndroidViewModel(application) {
             isPoster = event.isPoster,
             posterUrl = event.posterUrl ?: "",
             selectedPosterUri = null,
+            selectedLocation = Pair(event.latitude, event.longitude),
             selectedRatio = Pair(event.xRatio, event.yRatio),
             date = event.date,
             venue = event.venue,
             startTime = event.startTime,
             endTime = event.endTime ?: "",
             clubName = event.clubName,
+            selectedClubId = event.clubId
+                ?: _clubs.value.firstOrNull { it.name.equals(event.clubName, ignoreCase = true) }?.clubId
+                ?: _myClubs.value.firstOrNull { it.name.equals(event.clubName, ignoreCase = true) }?.clubId,
             category = event.category,
+            selectedCategoryId = event.categoryId
+                ?: _categories.value.firstOrNull { it.name.equals(event.category, ignoreCase = true) }?.id,
             visibilityConfiguration = eventVisibilityConfiguration(event.visibilityType, event.visibilityValue),
             registrationType = when {
                 event.inAppRegistration -> "In-App"
@@ -683,6 +710,8 @@ class EventViewModel(application: Application) : AndroidViewModel(application) {
     fun updateEvent() {
         val state = _uiState.value
         val id    = _editingEventId.value
+        val categoryId = state.selectedCategoryId
+            ?: _categories.value.firstOrNull { it.name.equals(state.category, ignoreCase = true) }?.id
 
         // Same validation as createEvent
         if (state.title.isBlank())           { _uiState.value = state.copy(error = "Title required");            return }
@@ -690,7 +719,10 @@ class EventViewModel(application: Application) : AndroidViewModel(application) {
         if (state.date.isBlank())            { _uiState.value = state.copy(error = "Date required");             return }
         if (state.venue.isBlank())           { _uiState.value = state.copy(error = "Venue required");            return }
         if (state.startTime.isBlank())       { _uiState.value = state.copy(error = "Start time required");       return }
-        if (state.category.isBlank())        { _uiState.value = state.copy(error = "Category required");         return }
+        if (state.category.isBlank() || categoryId == null) {
+            _uiState.value = state.copy(error = "Category required")
+            return
+        }
         val visibility = state.visibilityConfiguration.toSelection()?.toApiConfiguration()
             ?: run {
                 _uiState.value = state.copy(error = "Select a supported visibility scope and value")
@@ -703,8 +735,19 @@ class EventViewModel(application: Application) : AndroidViewModel(application) {
         val inAppRegistration    = state.registrationType == "In-App"
 
         val start = toIsoDateTime(state.date, state.startTime)
-        val end = if (state.endTime.isBlank()) null
-        else toIsoDateTime(state.date, state.endTime)
+            ?: run {
+                _uiState.value = state.copy(error = "Invalid start date or time")
+                return
+            }
+        val end = if (state.endTime.isBlank()) {
+            null
+        } else {
+            toIsoDateTime(state.date, state.endTime)
+                ?: run {
+                    _uiState.value = state.copy(error = "Invalid end date or time")
+                    return
+                }
+        }
 
         println("UPDATE DATE = '${state.date}'")
         println("UPDATE START = '${state.startTime}'")
@@ -718,7 +761,12 @@ class EventViewModel(application: Application) : AndroidViewModel(application) {
             longitude = state.selectedLocation?.second,
             startTime = start,
             endTime = end,
+            endTimeSpecified = true,
             venue = state.venue,
+            clubId = state.selectedClubId,
+            clubSpecified = true,
+            hostName = state.clubName.takeIf { state.selectedClubId != null },
+            categoryId = categoryId,
             visibilityType = visibility.scope?.name,
             visibilityValue = visibility.value,
             visibilitySpecified = true,
@@ -746,13 +794,19 @@ class EventViewModel(application: Application) : AndroidViewModel(application) {
                 poster = poster
             )
 
-            result.onSuccess {
+            result.onSuccess { updatedEvent ->
 
                 println("UPDATE EVENT SUCCESS: $id")
 
-                _myEvents.value =
-                    repository.getMyEvents()
-                        .getOrDefault(emptyList())
+                _myEvents.update { currentEvents ->
+                    if (currentEvents.any { it.id == id }) {
+                        currentEvents.map { existing ->
+                            if (existing.id == id) updatedEvent else existing
+                        }
+                    } else {
+                        currentEvents + updatedEvent
+                    }
+                }
 
                 _uiState.value = EventUiState(success = true)
 
@@ -886,7 +940,6 @@ class EventViewModel(application: Application) : AndroidViewModel(application) {
         if (state.date.isBlank())            { _uiState.value = state.copy(error = "Date required");             return }
         if (state.venue.isBlank())           { _uiState.value = state.copy(error = "Venue required");            return }
         if (state.startTime.isBlank())       { _uiState.value = state.copy(error = "Start time required");       return }
-        if (state.clubName.isBlank())        { _uiState.value = state.copy(error = "Club name required");        return }
         if (state.category.isBlank())        { _uiState.value = state.copy(error = "Category required");         return }
         val visibility = state.visibilityConfiguration.toSelection()?.toApiConfiguration()
             ?: run {
@@ -930,7 +983,7 @@ class EventViewModel(application: Application) : AndroidViewModel(application) {
             startTime = start,
             endTime = end,
             clubId = state.selectedClubId,
-            hostName = state.clubName,
+            hostName = state.clubName.takeIf { state.selectedClubId != null },
             venue = state.venue,
             visibilityType = visibility.scope?.name,
             visibilityValue = visibility.value,
@@ -996,14 +1049,14 @@ private fun toIsoDateTime(date: String, time: String): String? {
     if (date.isBlank() || time.isBlank()) return null
 
     return try {
-        val inputFormatter = java.time.format.DateTimeFormatter.ofPattern(
-            "dd/MM/yyyy hh:mm a"
-        )
-
-        val localDateTime = java.time.LocalDateTime.parse(
-            "$date $time",
-            inputFormatter
-        )
+        val locale = Locale.getDefault()
+        val localDate = runCatching {
+            LocalDate.parse(date, DateTimeFormatter.ofPattern("dd/MM/yyyy", locale))
+        }.getOrElse {
+            LocalDate.parse(date, DateTimeFormatter.ofPattern("dd MMM yyyy", locale))
+        }
+        val localTime = LocalTime.parse(time, DateTimeFormatter.ofPattern("hh:mm a", locale))
+        val localDateTime = localDate.atTime(localTime)
 
         localDateTime
             .atZone(java.time.ZoneId.systemDefault())

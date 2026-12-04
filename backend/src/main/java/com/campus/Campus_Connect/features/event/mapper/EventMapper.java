@@ -80,7 +80,9 @@ public class EventMapper {
                 .creator(creator)
 
                 .clubId(request.getClubId())
-                .hostName(request.getHostName())
+                .hostName(request.getClubId() == null
+                        ? creatorDisplayName(creator)
+                        : request.getHostName())
                 .venue(request.getVenue())
 
                 .visibilityType(visibility.type())
@@ -126,16 +128,17 @@ public class EventMapper {
                     request.getStartTime()
             );
 
-        if (request.getEndTime() != null)
-            event.setEndTime(
-                    request.getEndTime()
-            );
+        if (Boolean.TRUE.equals(request.getEndTimeSpecified()) || request.getEndTime() != null)
+            event.setEndTime(request.getEndTime());
 
-        if (request.getClubId() != null)
+        if (Boolean.TRUE.equals(request.getClubSpecified()) || request.getClubId() != null) {
             event.setClubId(request.getClubId());
-
-        if (request.getHostName() != null)
+            event.setHostName(request.getClubId() == null
+                    ? creatorDisplayName(event.getCreator())
+                    : request.getHostName());
+        } else if (request.getHostName() != null) {
             event.setHostName(request.getHostName());
+        }
 
         if (request.getVenue() != null)
             event.setVenue(request.getVenue());
@@ -174,6 +177,8 @@ public class EventMapper {
                 .endTime(effectiveEndTime(event))
 
                 .createdBy(event.getCreator().getId())
+
+                .creatorName(creatorDisplayName(event.getCreator()))
 
                 .clubId(event.getClubId())
 
@@ -228,5 +233,17 @@ public class EventMapper {
                 )
 
                 .build();
+    }
+
+    private String creatorDisplayName(User creator) {
+        if (creator == null) return "Event creator";
+        if (creator.getProfile() != null
+                && creator.getProfile().getFullName() != null
+                && !creator.getProfile().getFullName().isBlank()) {
+            return creator.getProfile().getFullName();
+        }
+        return creator.getUsername() == null || creator.getUsername().isBlank()
+                ? "Event creator"
+                : creator.getUsername();
     }
 }
