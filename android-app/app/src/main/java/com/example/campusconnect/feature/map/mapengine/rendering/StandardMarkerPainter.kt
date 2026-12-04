@@ -564,7 +564,7 @@ object StandardMarkerPainter : MarkerCanvasPainter<MapMarkerItem> {
         val barInset = 4.dp.toPx()
         val barWidth = 3.dp.toPx()
         val textStart = barInset + barWidth + 10.dp.toPx()
-        val endPadding = 24.dp.toPx() // right gap plus chevron
+        val endPadding = 12.dp.toPx()
         val verticalPadding = 4.dp.toPx()
 
         val title = TextUtils.ellipsize(
@@ -600,17 +600,5 @@ object StandardMarkerPainter : MarkerCanvasPainter<MapMarkerItem> {
             )
         }
 
-        val chevronX = left + width - 12.dp.toPx()
-        val chevronY = top + height / 2f
-        val arm = 3.5.dp.toPx()
-        drawPath(
-            path = Path().apply {
-                moveTo(chevronX - arm / 2f, chevronY - arm)
-                lineTo(chevronX + arm / 2f, chevronY)
-                lineTo(chevronX - arm / 2f, chevronY + arm)
-            },
-            color = Color(0xFF555555),
-            style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-        )
     }
 }

@@ -474,7 +474,8 @@ class MapViewModel(
             _uiState.value = _uiState.value.copy(
                 eventCategories = events,
                 poiCategories = pois,
-                joinedClubs = clubs
+                joinedClubs = clubs,
+                areFilterOptionsLoaded = true
             )
         }
     }
