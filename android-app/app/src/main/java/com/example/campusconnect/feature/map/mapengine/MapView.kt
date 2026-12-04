@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import com.example.campusconnect.R
 import com.example.campusconnect.feature.map.mapengine.coordinates.MapCoordinateTransform
 import com.example.campusconnect.feature.map.mapengine.gestures.mapGestureHandler
@@ -60,6 +61,7 @@ fun <T : MapMarkerItem> MapView(
 ) {
     var initialFocusApplied by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val density = LocalDensity.current.density
 
     val mapBitmap by produceState<Bitmap?>(
         initialValue = CampusMapBitmapCache.bitmap,
@@ -261,6 +263,8 @@ fun <T : MapMarkerItem> MapView(
                     scale = currentScale,
                     offset = currentOffset,
                     prioritySelector = markerPriority,
+                    labelVisibility = labelVisibility,
+                    density = density,
                     onMarkerClick = onMarkerClick,
                     onMapTap = onMapTap
                 )

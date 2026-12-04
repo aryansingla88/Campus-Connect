@@ -22,7 +22,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.CompletableDeferred
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -102,9 +103,7 @@ fun MapScreen(
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    var mapLoadComplete by remember(cloudTransition) {
-        mutableStateOf(CompletableDeferred<Unit>())
-    }
+    var mapBitmapLoaded by remember(cloudTransition) { mutableStateOf(false) }
     val uiState by viewModel.uiState.collectAsState()
     val trackingMode by viewModel.trackingMode.collectAsState()
     val accountRole by SessionManager.accountRole.collectAsState()
@@ -194,13 +193,17 @@ fun MapScreen(
             if (uiState.mode == MapMode.POSTER) {
                 // Poster Mode is a separate destination. When Map becomes active
                 // again, restore its Home content before revealing the map.
-                mapLoadComplete = CompletableDeferred()
+                mapBitmapLoaded = false
                 viewModel.selectMode(MapMode.HOME)
             }
             if (!cloudTransition.hasPlayedInitialMapEntry) {
                 cloudTransition.hasPlayedInitialMapEntry = true
                 cloudTransition.runEntry {
-                    mapLoadComplete.await()
+                    snapshotFlow {
+                        mapBitmapLoaded &&
+                                !uiState.isLoading &&
+                                uiState.areFilterOptionsLoaded
+                    }.first { ready -> ready }
                 }
             }
         }
@@ -345,7 +348,7 @@ fun MapScreen(
                         marker !is LocalUserMarkerData &&
                                 (!restrictedExperience || marker !is UserMarkerData)
                     },
-                    onMapLoadComplete = { mapLoadComplete.complete(Unit) },
+                    onMapLoadComplete = { mapBitmapLoaded = true },
                     markerPriority = { marker ->
                         when (marker) {
                             is PoiMarkerData -> marker.priority
@@ -416,8 +419,14 @@ fun MapScreen(
                 currentUser = uiState.currentUser,
                 onSearchSuggestionSelected = { marker: MapMarker ->
                     searchQuery = ""
-                    searchSuggestionsDismissed = false
+                    searchSuggestionsDismissed = true
+                    focusManager.clearFocus()
+                    keyboardController?.hide()
                     selectedSidePanel = SidePanel.NONE
+                    selectedMarkerCluster = null
+                    showFilters = false
+                    expandedFilterSection = null
+                    expandedFilterRows = 0
                     viewModel.selectMarker(marker.id)
                     viewportState.focusOn(
                         position = Offset(marker.x, marker.y),
