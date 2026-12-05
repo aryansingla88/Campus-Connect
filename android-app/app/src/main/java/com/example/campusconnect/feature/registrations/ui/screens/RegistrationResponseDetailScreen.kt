@@ -68,6 +68,7 @@ fun RegistrationResponseDetailScreen(
     onBack: () -> Unit,
     onMore: () -> Unit = {},
     loadDetailsOnEnter: Boolean = true,
+    onNavigateToProfile: (Int) -> Unit = {},
 ) {
     val detailStates by viewModel.details.collectAsState()
     val selectedMembers by viewModel.selectedMembers.collectAsState()
@@ -103,7 +104,7 @@ fun RegistrationResponseDetailScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                response?.let { RegistrationAvatar(it) }
+                response?.let { RegistrationAvatar(it, onClick = { it.userId?.let(onNavigateToProfile) }) }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         response?.name?.takeIf(String::isNotBlank) ?: "Registrant",
@@ -155,6 +156,7 @@ fun RegistrationResponseDetailScreen(
                     selectedUserId = selectedMembers[registrationId].takeIf { belongsToCurrentEvent },
                     onSelectMember = { viewModel.selectMember(registrationId, it) },
                     limits = DetailLimits.Full,
+                    onNavigateToProfile = onNavigateToProfile,
                 )
             }
 

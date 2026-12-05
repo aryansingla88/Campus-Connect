@@ -96,6 +96,9 @@ fun NavGraphBuilder.mapNav(
             onCheckRegistrationClick = { eventId ->
                 navController.navigate("registered_team_portal/$eventId")
             },
+            onOpenEventDiscussionPost = { postId ->
+                navController.navigate("post_detail/$postId/EVENTS")
+            },
         )
     }
 }

@@ -26,6 +26,8 @@ public class RegistrationDetailResponse {
         private Integer registrationId;
 
         private Integer userId;
+        private String displayName;
+        private String avatarUrl;
         private List<QuickField> quickFields;
         private List<Answer> individualAnswers;
     }

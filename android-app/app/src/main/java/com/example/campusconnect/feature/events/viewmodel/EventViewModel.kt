@@ -260,7 +260,8 @@ class EventViewModel(application: Application) : AndroidViewModel(application) {
                             registrationId = participant.registrationId,
                             name = participant.name,
                             subtitle = subtitle,
-                            avatarUrl = participant.avatarUrl
+                            avatarUrl = participant.avatarUrl,
+                            status = participant.status
                         )
                     }
 
@@ -298,7 +299,8 @@ class EventViewModel(application: Application) : AndroidViewModel(application) {
                                     avatarUrl = member.avatarUrl,
                                     isLeader = member.leader
                                 )
-                            }
+                            },
+                            status = team.status
                         )
                     }
 

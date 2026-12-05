@@ -26,4 +26,6 @@ public class SoloParticipantResponse {
     private String academicStatus;
 
     private String avatarUrl;
+
+    private String status;
 }

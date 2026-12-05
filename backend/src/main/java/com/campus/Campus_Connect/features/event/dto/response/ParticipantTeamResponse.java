@@ -25,4 +25,6 @@ public class ParticipantTeamResponse {
 
     private List<TeamMemberResponse> members;
 
+    private String status;
+
 }

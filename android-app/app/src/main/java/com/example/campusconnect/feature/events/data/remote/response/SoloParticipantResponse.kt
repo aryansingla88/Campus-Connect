@@ -23,5 +23,8 @@ data class SoloParticipantResponse(
     val academicStatus: String? = null,
 
     @SerializedName("avatarUrl")
-    val avatarUrl: String?
+    val avatarUrl: String?,
+
+    @SerializedName("status")
+    val status: String = "CONFIRMED"
 )

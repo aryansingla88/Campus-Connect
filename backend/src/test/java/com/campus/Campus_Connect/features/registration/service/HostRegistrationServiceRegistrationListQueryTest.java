@@ -63,9 +63,9 @@ class HostRegistrationServiceRegistrationListQueryTest {
         when(teamRepository.findAllByEvent_Id(EVENT_ID)).thenReturn(List.of(team));
         when(registrationRepository.findByEventIdAndUserIdIn(EVENT_ID, List.of(11)))
                 .thenReturn(List.of(leaderRegistration));
-        when(registrationRepository.countRegistrationsByTeamIds(EVENT_ID, List.of(51)))
+        when(registrationRepository.countRegistrationsByTeamIds(EVENT_ID, List.of(51), RegistrationStatus.HOST_VISIBLE))
                 .thenReturn(List.<Object[]>of(new Object[]{51, 3L}));
-        when(registrationRepository.findShortRegistrations(EVENT_ID))
+        when(registrationRepository.findShortRegistrations(EVENT_ID, RegistrationStatus.HOST_VISIBLE))
                 .thenReturn(List.of(leaderRegistration));
 
         ApiResponse<List<RegistrationShortResponse>> response =
@@ -80,7 +80,7 @@ class HostRegistrationServiceRegistrationListQueryTest {
         verify(registrationRepository, times(1))
                 .findByEventIdAndUserIdIn(EVENT_ID, List.of(11));
         verify(registrationRepository, times(1))
-                .countRegistrationsByTeamIds(EVENT_ID, List.of(51));
+                .countRegistrationsByTeamIds(EVENT_ID, List.of(51), RegistrationStatus.HOST_VISIBLE);
         verify(registrationRepository, never()).findByEventIdAndUserId(anyInt(), anyInt());
         verify(registrationRepository, never()).countByEventIdAndTeamId(anyInt(), anyInt());
     }
@@ -102,7 +102,7 @@ class HostRegistrationServiceRegistrationListQueryTest {
         assertFalse(response.isSuccess());
         assertTrue(response.getMessage().contains("Team ID: 52"));
         verify(registrationRepository, never()).findByEventIdAndUserId(anyInt(), anyInt());
-        verify(registrationRepository, never()).findShortRegistrations(anyInt());
+        verify(registrationRepository, never()).findShortRegistrations(anyInt(), anyCollection());
     }
 
     @Test
@@ -129,8 +129,8 @@ class HostRegistrationServiceRegistrationListQueryTest {
 
         assertFalse(response.isSuccess());
         assertTrue(response.getMessage().contains("Team ID: 51"));
-        verify(registrationRepository, never()).countRegistrationsByTeamIds(anyInt(), anyList());
-        verify(registrationRepository, never()).findShortRegistrations(anyInt());
+        verify(registrationRepository, never()).countRegistrationsByTeamIds(anyInt(), anyList(), anyCollection());
+        verify(registrationRepository, never()).findShortRegistrations(anyInt(), anyCollection());
     }
 
     private static void authenticate(User user) {

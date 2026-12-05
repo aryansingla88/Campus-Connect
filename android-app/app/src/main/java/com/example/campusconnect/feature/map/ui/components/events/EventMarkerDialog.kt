@@ -99,7 +99,8 @@ fun EventMarkerDialog(
     event: MapEventInfo,
     onDismiss: () -> Unit,
     onNavigateClick: () -> Unit = {},
-    onDiscussionClick: () -> Unit = {},
+    onDiscussionClick: (onPostFound: (Int) -> Unit) -> Unit = {},
+    onOpenDiscussionPost: (Int) -> Unit = {},
     onRegisterClick: () -> Unit = {},
     onCheckRegistrationClick: () -> Unit = {},
     onNotifyClick: () -> Unit = {},
@@ -171,7 +172,16 @@ fun EventMarkerDialog(
             onDismiss = onDismiss,
             onNavigateClick = onNavigateClick,
             navigateEnabled = navigateEnabled,
-            onDiscussionClick = onDiscussionClick,
+            onDiscussionClick = { onPostFound ->
+                onDiscussionClick { postId ->
+                    sheetScope.launch {
+                        sheetState.hide()
+                        onDismiss()
+                        onPostFound(postId)
+                    }
+                }
+            },
+            onOpenDiscussionPost = onOpenDiscussionPost,
             onRegisterClick = closeSheetThenRegister,
             onCheckRegistrationClick = onCheckRegistrationClick,
             onNotifyClick = onNotifyClick,
@@ -258,7 +268,8 @@ private fun EventQuickPreviewContent(
     onDismiss: () -> Unit,
     onNavigateClick: () -> Unit,
     navigateEnabled: Boolean = true,
-    onDiscussionClick: () -> Unit,
+    onDiscussionClick: ((Int) -> Unit) -> Unit,
+    onOpenDiscussionPost: (Int) -> Unit,
     onRegisterClick: () -> Unit,
     onCheckRegistrationClick: () -> Unit,
     onNotifyClick: () -> Unit,
@@ -412,7 +423,7 @@ private fun EventQuickPreviewContent(
                 )
 
                 DiscussionButton(
-                    onClick = onDiscussionClick,
+                    onClick = { onDiscussionClick(onOpenDiscussionPost) },
                     modifier = Modifier.weight(1f)
                 )
             }

@@ -16,6 +16,8 @@ public class RegistrationShortResponse {
     private String type;
 
     private String name;
+    private Integer userId;
+    private String avatarUrl;
     private Integer teamCount;
     private String email;
 

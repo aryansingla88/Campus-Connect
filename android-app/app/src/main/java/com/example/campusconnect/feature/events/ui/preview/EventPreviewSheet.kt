@@ -321,8 +321,7 @@ fun EventPreviewSheet(
                             label        = "Registration",
                             onClick      = { onRegistration(currentEvent) },
                             modifier     = Modifier.weight(1f),
-                            warningBadge = currentEvent.isPendingPublication,
-                            subLabel     = if (currentEvent.isPendingPublication) " Setup" else null
+                            warningBadge = currentEvent.isPendingPublication
                         )
                         ActionBtn(
                             icon     = Icons.Default.Chat,
@@ -476,7 +475,7 @@ private fun PendingSetupBanner(onCompleteSetup: () -> Unit) {
         }
         VerticalDivider(color = Color(0xFFF2D3B0))
         Text(
-            text = "Complete registration setup to publish this event or change its registration type.",
+            text = "Complete registration setup to publish this event .",
             color = Color(0xFF2A2A2A),
             fontSize = 11.sp,
             lineHeight = 14.sp,
@@ -653,7 +652,7 @@ private fun ActionBtn(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(72.dp)
+                .height(62.dp)
                 .clip(RoundedCornerShape(14.dp))
                 .background(bgColor)
                 .clickable(onClick = onClick)

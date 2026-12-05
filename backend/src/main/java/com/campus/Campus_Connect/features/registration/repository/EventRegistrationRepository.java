@@ -54,17 +54,19 @@ public interface EventRegistrationRepository
             Collection<Integer> userIds
     );
 
-    /** Returns one [teamId, registrationCount] row per team. */
+    /** Returns one [teamId, registrationCount] row per host-visible team. */
     @Query("""
         SELECT r.team.id, COUNT(r.id)
         FROM EventRegistration r
         WHERE r.event.id = :eventId
           AND r.team.id IN :teamIds
+          AND r.status IN :statuses
         GROUP BY r.team.id
         """)
     List<Object[]> countRegistrationsByTeamIds(
             @Param("eventId") Integer eventId,
-            @Param("teamIds") Collection<Integer> teamIds
+            @Param("teamIds") Collection<Integer> teamIds,
+            @Param("statuses") Collection<RegistrationStatus> statuses
     );
 
     @Modifying
@@ -148,7 +150,7 @@ public interface EventRegistrationRepository
     LEFT JOIN FETCH r.user u
     LEFT JOIN FETCH u.profile
     WHERE r.event.id = :eventId
-      AND r.status <> com.campus.Campus_Connect.features.registration.entity.enums.RegistrationStatus.PENDING
+      AND r.status IN :statuses
       AND (
           r.team IS NULL
           OR (
@@ -156,8 +158,26 @@ public interface EventRegistrationRepository
               AND r.user.id = t.leader.id
           )
       )
-""")
+    """)
     List<EventRegistration> findShortRegistrations(
-            @Param("eventId") Integer eventId
+            @Param("eventId") Integer eventId,
+            @Param("statuses") Collection<RegistrationStatus> statuses
+    );
+
+    /** Full host-visible roster, including confirmed and awaiting-review registrations. */
+    @Query("""
+        SELECT r
+        FROM EventRegistration r
+        LEFT JOIN FETCH r.team t
+        LEFT JOIN FETCH t.leader
+        JOIN FETCH r.user u
+        LEFT JOIN FETCH u.profile
+        WHERE r.event.id = :eventId
+          AND r.status IN :statuses
+        ORDER BY r.status ASC, r.id ASC
+        """)
+    List<EventRegistration> findParticipantsByEventIdAndStatusIn(
+            @Param("eventId") Integer eventId,
+            @Param("statuses") Collection<RegistrationStatus> statuses
     );
 }

@@ -132,6 +132,7 @@ fun EventScreen(
     posterModeOpen: Boolean = false,
     onPosterModeOpenChange: (Boolean) -> Unit = {},
     isScreenVisible: Boolean = true,
+    onChat: (Event) -> Unit = {},
 ) {
 
 
@@ -453,7 +454,7 @@ fun EventScreen(
                         viewModel.closePreview()
                         onRegistration(event)
                     },
-                    onChat         = { },
+                    onChat         = onChat,
                     onAccess       = { event ->
                         accessEvent = event
                         onAccessDialogEventIdChange(event.id)

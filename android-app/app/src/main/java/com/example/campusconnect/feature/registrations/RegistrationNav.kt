@@ -130,6 +130,7 @@ fun NavGraphBuilder.RegistrationNav(
                 viewModel = responseViewModel,
                 onBack = { navController.popBackStack() },
                 loadDetailsOnEnter = false,
+                onNavigateToProfile = { userId -> navController.navigateToUserProfile(userId) },
             )
         }
     }
@@ -214,6 +215,7 @@ fun NavGraphBuilder.RegistrationNav(
                 response = responseList.registrations.firstOrNull(),
                 viewModel = responseViewModel,
                 onBack = { navController.popBackStack() },
+                onNavigateToProfile = { userId -> navController.navigateToUserProfile(userId) },
             )
             teamMode -> TeamPortalScreen(
                 portal = teamState.portal,
@@ -423,6 +425,7 @@ fun NavGraphBuilder.RegistrationNav(
             viewModel = responsesViewModel,
             onRefresh = { responsesViewModel.loadRegistrations(eventId, force = true) },
             onBack = { navController.popBackStack() },
+            onNavigateToProfile = { userId -> navController.navigateToUserProfile(userId) },
             onFullResponse = { response ->
                 navController.navigateToRegistrationResponseDetail(eventId, response.id)
             },
@@ -469,6 +472,7 @@ fun NavGraphBuilder.RegistrationNav(
             response = response,
             viewModel = viewModel,
             onBack = { navController.popBackStack() },
+            onNavigateToProfile = { userId -> navController.navigateToUserProfile(userId) },
         )
     }
 
@@ -496,6 +500,7 @@ fun NavGraphBuilder.RegistrationNav(
             viewModel = responseViewModel,
             onBack = { navController.popBackStack() },
             loadDetailsOnEnter = false,
+            onNavigateToProfile = { userId -> navController.navigateToUserProfile(userId) },
         )
     }
 

@@ -36,6 +36,8 @@ fun RegistrationSubmissionResponse.toRegistrationResponseItemOrNull(): Registrat
         status = responseStatus,
         submittedAt = submittedAt?.let(::formatRegistrationTimestamp),
         memberCount = teamCount,
+        userId = userId,
+        avatarUrl = avatarUrl,
         submittedAtEpochMillis = submittedAt?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() },
     )
 }
@@ -47,6 +49,8 @@ fun RegistrationSubmissionDetailResponse.toRegistrationDetailResponse() = Regist
         val userId = member.userId ?: return@mapNotNull null
         RegistrationMemberDetail(
             userId = userId,
+            displayName = member.displayName,
+            avatarUrl = member.avatarUrl,
             registrationId = member.registrationId,
             quickFields = member.quickFields.orEmpty().mapNotNull { field ->
                 field.field?.takeIf(String::isNotBlank)?.let { label ->

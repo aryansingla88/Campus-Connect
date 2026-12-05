@@ -373,6 +373,7 @@ fun TeamPortalScreen(
                                                 ).joinToString(" · "),
                                                 pending = request.requestId in pendingJoinRequestIds,
                                                 onRespond = { accept -> onJoinRequestResponse(request, accept) },
+                                            onViewProfile = onViewProfile,
                                             )
                                         }
                                     }
@@ -421,6 +422,7 @@ fun TeamPortalScreen(
                                             ).joinToString(" · "),
                                             enabled = teamHasSpace && candidate.registrationId !in pendingInviteSendIds,
                                             onInvite = { onInviteCandidate(candidate) },
+                                            onViewProfile = { onViewProfile(candidate.userId) },
                                         )
                                     }
                                 } else {
@@ -431,6 +433,7 @@ fun TeamPortalScreen(
                                             invite = invite,
                                             pending = invite.id in pendingInviteIds,
                                             onResponse = { accept -> onInviteResponse(invite, accept) },
+                                            onViewProfile = onViewProfile,
                                         )
                                     }
                                 }

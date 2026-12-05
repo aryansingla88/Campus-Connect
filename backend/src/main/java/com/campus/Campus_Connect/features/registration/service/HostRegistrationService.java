@@ -550,7 +550,11 @@ public class HostRegistrationService {
 
         Map<Integer, Long> teamCounts = teamIds.isEmpty()
                 ? Map.of()
-                : registrationRepository.countRegistrationsByTeamIds(eventId, teamIds)
+                : registrationRepository.countRegistrationsByTeamIds(
+                        eventId,
+                        teamIds,
+                        RegistrationStatus.HOST_VISIBLE
+                )
                         .stream()
                         .filter(row -> row != null && row.length >= 2 && row[0] != null)
                         .collect(Collectors.toMap(
@@ -560,7 +564,10 @@ public class HostRegistrationService {
                         ));
 
         List<EventRegistration> registrations =
-                registrationRepository.findShortRegistrations(eventId);
+                registrationRepository.findShortRegistrations(
+                        eventId,
+                        RegistrationStatus.HOST_VISIBLE
+                );
 
         List<RegistrationShortResponse> response = registrations.stream()
                 .map(registration -> toShortResponse(registration, teamCounts))
@@ -716,6 +723,8 @@ public class HostRegistrationService {
                     .registrationId(registration.getId())
                     .type("TEAM")
                     .name(team.getTeamName())
+                    .userId(null)
+                    .avatarUrl(null)
                     .teamCount((int) memberCount)
                     .email(
                             team.getLeader() != null
@@ -741,6 +750,8 @@ public class HostRegistrationService {
                                 ? user.getUsername()
                                 : null
                 )
+                .userId(user != null ? user.getId() : null)
+                .avatarUrl(profile != null ? profile.getAvatarUrl() : null)
                 .teamCount(null)
                 .email(user != null ? user.getEmail() : null)
                 .status(registration.getStatus().name())
@@ -874,6 +885,8 @@ public class HostRegistrationService {
         return RegistrationDetailResponse.Member.builder()
                 .registrationId(registration.getId())
                 .userId(user.getId())
+                .displayName(user.getProfile() != null ? user.getProfile().getFullName() : null)
+                .avatarUrl(user.getProfile() != null ? user.getProfile().getAvatarUrl() : null)
                 .quickFields(getQuickFields(user, quickFieldMask))
                 .individualAnswers(individualAnswers)
                 .build();
