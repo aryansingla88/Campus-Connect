@@ -17,5 +17,8 @@ data class ParticipantTeamResponse(
     val memberCount: Int,
 
     @SerializedName("members")
-    val members: List<TeamMemberResponse>
+    val members: List<TeamMemberResponse>,
+
+    @SerializedName("status")
+    val status: String = "CONFIRMED"
 )

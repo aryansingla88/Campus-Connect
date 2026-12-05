@@ -24,6 +24,8 @@ data class RegistrationDetailResponse(
 
 data class RegistrationMemberDetail(
     val userId: Int,
+    val displayName: String? = null,
+    val avatarUrl: String? = null,
     val registrationId: Int? = null,
     val quickFields: List<QuickFieldValue> = emptyList(),
     val individualAnswers: List<ResponseAnswer> = emptyList(),

@@ -20,7 +20,7 @@ const val POSTS_FEED_ROUTE = "posts"
 const val EVENTS_FEED_ROUTE = "posts/events"
 const val USER_POSTS_ROUTE = "posts/user/{userId}"
 const val POST_DETAIL_ROUTE = "post_detail/{postId}/{postType}"
-const val CREATE_POST_ROUTE = "create_post/{postType}?visibilityScope={visibilityScope}&visibilityValue={visibilityValue}"
+const val CREATE_POST_ROUTE = "create_post/{postType}?visibilityScope={visibilityScope}&visibilityValue={visibilityValue}&initialEventId={initialEventId}"
 private const val EDIT_POST_ROUTE = "edit_post/{postId}"
 
 private const val CREATE_POST_ROUTE_BASE = "create_post"
@@ -62,6 +62,10 @@ fun NavGraphBuilder.postNav(navController: NavController) {
                 type = NavType.StringType
                 nullable = true
                 defaultValue = null
+            },
+            navArgument("initialEventId") {
+                type = NavType.IntType
+                defaultValue = -1
             }
         )
     ) { backStackEntry ->
@@ -75,9 +79,11 @@ fun NavGraphBuilder.postNav(navController: NavController) {
                 .getOrDefault(VisibilityScope.PUBLIC)
         }
         val visibilityValue = backStackEntry.arguments?.getString("visibilityValue")?.takeIf(String::isNotBlank)
+        val initialEventId = backStackEntry.arguments?.getInt("initialEventId")?.takeIf { it > 0 }
 
         CreatePostScreen(
             initialPostType = initialPostType,
+            initialEventId = initialEventId,
             visibilityConfiguration = VisibilityApiConfiguration(visibilityScope, visibilityValue),
             onBackClick = { navController.popBackStack() },
             onPostCreated = {

@@ -97,6 +97,7 @@ fun CreatePostScreen(
     initialPostType: String = "GENERAL",
     visibilityConfiguration: VisibilityApiConfiguration = VisibilityApiConfiguration(VisibilityScope.PUBLIC),
     editPostId: Int? = null,
+    initialEventId: Int? = null,
     onBackClick: () -> Unit,
     onPostCreated: () -> Unit,
     viewModel: FeedViewModel = FeedViewModel()
@@ -195,7 +196,16 @@ fun CreatePostScreen(
             eventLoadError = null
             if (editPostId == null) {
                 viewModel.getEventsAvailableForPost()
-                    .onSuccess { myEvents = it }
+                    .onSuccess { events ->
+                        myEvents = events
+                        if (initialEventId != null) {
+                            selectedEvent = events.firstOrNull { it.id == initialEventId }
+                            selectedEventCategoryId = selectedEvent?.categoryId
+                            if (selectedEvent == null) {
+                                eventLoadError = "This event is not available for a discussion post."
+                            }
+                        }
+                    }
                     .onFailure { eventLoadError = it.message ?: "Failed to load your events." }
             }
             categoryLoadError = null

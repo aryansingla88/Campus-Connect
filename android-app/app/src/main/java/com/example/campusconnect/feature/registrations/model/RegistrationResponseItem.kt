@@ -25,4 +25,6 @@ data class RegistrationResponseItem(
     val submittedAtEpochMillis: Long? = null,
     /** Present for participant fake records; existing host API responses may omit it. */
     val teamName: String? = null,
+    val userId: Int? = null,
+    val avatarUrl: String? = null,
 )

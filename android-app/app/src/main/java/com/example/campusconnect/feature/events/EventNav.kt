@@ -14,6 +14,7 @@ import com.example.campusconnect.feature.events.model.Event
 import com.example.campusconnect.feature.events.ui.screen.EventScreen
 import com.example.campusconnect.feature.events.ui.screen.PosterModeScreen
 import com.example.campusconnect.feature.events.viewmodel.EventViewModel
+import com.example.campusconnect.feature.posts.viewmodel.FeedViewModel
 import com.example.campusconnect.feature.profile.navigateToUserProfile
 import com.example.campusconnect.feature.registrations.navigateToRegistrationResponseDetail
 import com.example.campusconnect.feature.map.ui.components.controls.LocalCloudTransitionState
@@ -51,6 +52,7 @@ fun NavGraphBuilder.eventNav(
                 .getStateFlow<Int?>("registration_setup_published_event_id", null)
                 .collectAsState()
             val eventViewModel: EventViewModel = viewModel()
+            val feedViewModel: FeedViewModel = viewModel()
             androidx.compose.runtime.LaunchedEffect(publishedRegistrationEventId) {
                 if (publishedRegistrationEventId != null) {
                     eventViewModel.refreshManagedEvents()
@@ -94,7 +96,22 @@ fun NavGraphBuilder.eventNav(
                 onPosterModeOpenChange = { isOpen ->
                     eventsMainEntry.savedStateHandle["events_manage_poster_mode_open"] = isOpen
                 },
-                isScreenVisible = isEventsScreenVisible
+                isScreenVisible = isEventsScreenVisible,
+                onChat = { event ->
+                    coroutineScope.launch {
+                        // Open an existing discussion when one is linked to this event.
+                        val existingPost = feedViewModel.getEventPosts()
+                            .getOrNull()
+                            ?.firstOrNull { it.id == event.id && it.postId != null }
+
+                        if (existingPost?.postId != null) {
+                            navController.navigate("post_detail/${existingPost.postId}/EVENTS")
+                        } else {
+                            // No discussion exists yet: start an event post with this event preselected.
+                            navController.navigate("create_post/EVENTS?initialEventId=${event.id}")
+                        }
+                    }
+                }
             )
         }
 

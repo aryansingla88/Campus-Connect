@@ -65,6 +65,7 @@ import com.example.campusconnect.feature.map.model.resolveMapFilterTap
 import com.example.campusconnect.feature.map.model.selectedMapFilterKeys
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.filled.EventBusy
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import com.example.campusconnect.feature.map.ui.components.events.EventMarkerDialog
 import com.example.campusconnect.feature.map.ui.components.markers.PoiMarkerDialog
 import com.example.campusconnect.feature.map.ui.components.markers.UserMarkerDialog
@@ -78,6 +79,7 @@ import com.example.campusconnect.core.location.model.LocationStatus
 import com.example.campusconnect.core.session.AppRole
 import com.example.campusconnect.core.session.AppAccessPolicy
 import com.example.campusconnect.core.session.SessionManager
+import com.example.campusconnect.feature.posts.viewmodel.FeedViewModel
 
 internal val OrangePrimary = Color(0xFFFF6F00)
 internal val OrangeLight = Color(0xFFFFF3E0)
@@ -97,6 +99,7 @@ fun MapScreen(
     onInAppRegistrationClick: (Int) -> Unit = {},
     onRegisteredTeamPortalClick: (Int) -> Unit = onInAppRegistrationClick,
     onCheckRegistrationClick: (Int) -> Unit = {},
+    onOpenEventDiscussionPost: (Int) -> Unit = {},
     showRegistrationClosed: Boolean = false,
     onDismissRegistrationClosed: () -> Unit = {},
     isFeatureActive: Boolean = true,
@@ -110,6 +113,9 @@ fun MapScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     var mapBitmapLoaded by remember(cloudTransition) { mutableStateOf(false) }
     val uiState by viewModel.uiState.collectAsState()
+    val feedViewModel: FeedViewModel = viewModel()
+    var discussionNotice by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var isLoadingDiscussion by remember { mutableStateOf(false) }
 
     // A closed-registration result is an informational map state, not an event
     // preview state. Clear the selected marker before displaying the dialog.
@@ -752,9 +758,34 @@ fun MapScreen(
                 description = selectedEventInfo.description,
                 registrationsCount = selectedEventInfo.registrationCount,
                 onNavigateClick = {},
-                onDiscussionClick = {
-                    viewModel.clearSelection()
-                    selectedSidePanel = SidePanel.CHAT
+                onOpenDiscussionPost = onOpenEventDiscussionPost,
+                onDiscussionClick = { openPostAfterSheetCloses ->
+                    if (!isLoadingDiscussion) {
+                        coroutineScope.launch {
+                            isLoadingDiscussion = true
+                            try {
+                                val result = feedViewModel.getEventPosts()
+                                result.fold(
+                                    onSuccess = { posts ->
+                                        val eventPost = posts.firstOrNull { it.id == selectedEventInfo.id }
+                                        val postId = eventPost?.postId
+                                        if (postId != null) {
+                                            openPostAfterSheetCloses(postId)
+                                        } else {
+                                            discussionNotice = "No discussion yet" to
+                                                "This event doesn't have a discussion post yet. Once the host shares one, it will appear here."
+                                        }
+                                    },
+                                    onFailure = {
+                                        discussionNotice = "Discussion unavailable" to
+                                            "We couldn't load this event's discussion right now. Please try again in a moment."
+                                    }
+                                )
+                            } finally {
+                                isLoadingDiscussion = false
+                            }
+                        }
+                    }
                 },
                 onCheckRegistrationClick = {
                     onCheckRegistrationClick(selectedEventInfo.id)
@@ -780,6 +811,14 @@ fun MapScreen(
 
         if (showRegistrationClosed) {
             RegistrationClosedDialog(onDismiss = onDismissRegistrationClosed)
+        }
+
+        discussionNotice?.let { (title, message) ->
+            DiscussionNoticeDialog(
+                title = title,
+                message = message,
+                onDismiss = { discussionNotice = null }
+            )
         }
 
         if (
@@ -855,6 +894,69 @@ fun MapScreen(
                     showFilters = false
                     expandedFilterSection = null
                     expandedFilterRows = 0
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiscussionNoticeDialog(
+    title: String,
+    message: String,
+    onDismiss: () -> Unit
+) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = Color(0xFFFFFBF5),
+            tonalElevation = 8.dp,
+            shadowElevation = 18.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 26.dp, vertical = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(104.dp)
+                        .background(Color(0xFFFFF0E3), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = androidx.compose.material.icons.Icons.Outlined.ChatBubbleOutline,
+                        contentDescription = null,
+                        tint = Color(0xFFEF6C00),
+                        modifier = Modifier.size(48.dp)
+                    )
+                }
+                Spacer(Modifier.height(20.dp))
+                Text(
+                    text = title,
+                    color = Color(0xFF242424),
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = message,
+                    color = Color(0xFF666666),
+                    fontSize = 15.sp,
+                    lineHeight = 22.sp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+                Spacer(Modifier.height(24.dp))
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFEF6C00),
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text("Got it", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }

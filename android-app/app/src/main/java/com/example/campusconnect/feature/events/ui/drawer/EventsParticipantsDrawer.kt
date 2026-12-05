@@ -180,31 +180,71 @@ fun EventParticipantsDrawer(
                             contentPadding      = PaddingValues(12.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            if (teams.isNotEmpty()) {
-                                item(key = "section_teams") { SectionLabel("Teams") }
-                                items(teams, key = { "team_${it.id}" }) { team ->
-                                    TeamCard(
-                                        team       = team,
-                                        isExpanded = expanded[team.id] ?: false,
-                                        onUserClick = onUserClick,
-                                        onResponseClick = onResponseClick,
-                                        onToggle   = {
-                                            expanded[team.id] = !(expanded[team.id] ?: false)
-                                        }
-                                    )
+                            val confirmedTeams = teams.filter { it.status == "CONFIRMED" }
+                            val waitlistedTeams = teams.filter { it.status == "WAITLISTED" }
+                            val confirmedSolo = solo.filter { it.status == "CONFIRMED" }
+                            val waitlistedSolo = solo.filter { it.status == "WAITLISTED" }
+
+                            if (confirmedTeams.isNotEmpty() || confirmedSolo.isNotEmpty()) {
+                                item(key = "confirmed_label") {
+                                    SectionLabel("Confirmed participants")
+                                }
+                                if (confirmedTeams.isNotEmpty()) {
+                                    item(key = "confirmed_teams_label") { SectionLabel("Teams") }
+                                    items(confirmedTeams, key = { "team_${it.id}" }) { team ->
+                                        TeamCard(
+                                            team = team,
+                                            isExpanded = expanded[team.id] ?: false,
+                                            onUserClick = onUserClick,
+                                            onResponseClick = onResponseClick,
+                                            onToggle = { expanded[team.id] = !(expanded[team.id] ?: false) }
+                                        )
+                                    }
+                                }
+                                if (confirmedSolo.isNotEmpty()) {
+                                    item(key = "confirmed_solo_label") {
+                                        SectionLabel("Individual participants")
+                                    }
+                                    items(confirmedSolo, key = { "solo_${it.id}" }) { participant ->
+                                        SoloCard(participant, onUserClick, onResponseClick)
+                                    }
                                 }
                             }
-                            if (solo.isNotEmpty()) {
-                                item(key = "section_solo") {
-                                    SectionLabel(
-                                        label    = "Individual participants",
-                                        modifier = Modifier.padding(
-                                            top = if (teams.isNotEmpty()) 6.dp else 0.dp
+
+                            if (waitlistedTeams.isNotEmpty() || waitlistedSolo.isNotEmpty()) {
+                                item(key = "waitlisted_divider") {
+                                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                                        HorizontalDivider(color = Color(0xFFFFCC80), thickness = 1.dp)
+                                        Text(
+                                            text = "AWAITING REVIEW",
+                                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 0.8.sp,
+                                            color = Color(0xFFB45309),
+                                            textAlign = TextAlign.Center
                                         )
-                                    )
+                                    }
                                 }
-                                items(solo, key = { "solo_${it.id}" }) { participant ->
-                                    SoloCard(participant, onUserClick, onResponseClick)
+                                if (waitlistedTeams.isNotEmpty()) {
+                                    item(key = "waitlisted_teams_label") { SectionLabel("Teams") }
+                                    items(waitlistedTeams, key = { "team_${it.id}" }) { team ->
+                                        TeamCard(
+                                            team = team,
+                                            isExpanded = expanded[team.id] ?: false,
+                                            onUserClick = onUserClick,
+                                            onResponseClick = onResponseClick,
+                                            onToggle = { expanded[team.id] = !(expanded[team.id] ?: false) }
+                                        )
+                                    }
+                                }
+                                if (waitlistedSolo.isNotEmpty()) {
+                                    item(key = "waitlisted_solo_label") {
+                                        SectionLabel("Individual participants")
+                                    }
+                                    items(waitlistedSolo, key = { "solo_${it.id}" }) { participant ->
+                                        SoloCard(participant, onUserClick, onResponseClick)
+                                    }
                                 }
                             }
                             item(key = "bottom_spacer") { Spacer(Modifier.height(16.dp)) }

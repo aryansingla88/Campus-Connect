@@ -6,6 +6,8 @@ data class RegistrationSubmissionResponse(
     @SerializedName("registrationId") val registrationId: Int?,
     @SerializedName("type") val type: String?,
     @SerializedName("name") val name: String?,
+    @SerializedName("userId") val userId: Int? = null,
+    @SerializedName("avatarUrl") val avatarUrl: String? = null,
     @SerializedName("teamCount") val teamCount: Int?,
     @SerializedName("email") val email: String?,
     @SerializedName("status") val status: String?,
@@ -20,6 +22,8 @@ data class RegistrationSubmissionDetailResponse(
 data class RegistrationMemberDto(
     @SerializedName("registrationId") val registrationId: Int?,
     @SerializedName("userId") val userId: Int?,
+    @SerializedName("displayName") val displayName: String?,
+    @SerializedName("avatarUrl") val avatarUrl: String?,
     @SerializedName("quickFields") val quickFields: List<QuickFieldDto>?,
     @SerializedName("individualAnswers") val individualAnswers: List<RegistrationAnswerDto>?,
 )

@@ -38,10 +38,11 @@ internal fun LeaderJoinRequestItem(
     subtitle: String,
     pending: Boolean,
     onRespond: (accept: Boolean) -> Unit,
+    onViewProfile: (Int) -> Unit = {},
 ) {
     PersonCard {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            PersonRow(userId ?: kotlin.math.abs(participantName.hashCode()), participantName, avatarUrl, subtitle)
+            PersonRow(userId ?: kotlin.math.abs(participantName.hashCode()), participantName, avatarUrl, subtitle, onClick = { userId?.let(onViewProfile) })
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(onClick = { onRespond(false) }, enabled = !pending, shape = CircleShape, border = BorderStroke(1.dp, Color(0xFFB8BCC4)), colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary), modifier = Modifier.weight(1f).height(42.dp)) {
                     Text("Reject", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -63,10 +64,11 @@ internal fun LeaderInviteCandidateItem(
     subtitle: String,
     enabled: Boolean,
     onInvite: () -> Unit,
+    onViewProfile: () -> Unit = {},
 ) {
     PersonCard {
         Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { PersonRow(userId, displayName, avatarUrl, subtitle) }
+            Box(Modifier.weight(1f)) { PersonRow(userId, displayName, avatarUrl, subtitle, onClick = onViewProfile) }
             Spacer(Modifier.width(10.dp))
             Button(
                 onClick = onInvite,
@@ -87,10 +89,10 @@ private fun PersonCard(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun PersonRow(userId: Int, name: String, avatarUrl: String?, subtitle: String, avatarSize: Dp = 44.dp) {
+private fun PersonRow(userId: Int, name: String, avatarUrl: String?, subtitle: String, avatarSize: Dp = 44.dp, onClick: () -> Unit = {}) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(avatarSize + 6.dp).border(1.5.dp, ItemBorder, CircleShape), contentAlignment = Alignment.Center) {
-            AppAvatar(entityId = userId, displayName = name, imageUrl = avatarUrl, size = avatarSize)
+            AppAvatar(entityId = userId, displayName = name, imageUrl = avatarUrl, size = avatarSize, onClick = onClick)
         }
         Spacer(Modifier.width(12.dp))
         Box(Modifier.width(1.dp).height(34.dp).background(ItemDivider))

@@ -5,5 +5,6 @@ data class SoloParticipant(
     val registrationId: Int,
     val name     : String,
     val subtitle : String,
-    val avatarUrl: String? = null
+    val avatarUrl: String? = null,
+    val status: String = "CONFIRMED"
 )

@@ -12,6 +12,7 @@ import com.campus.Campus_Connect.features.event.security.EventValidationService;
 import com.campus.Campus_Connect.features.event.service.ParticipantService;
 import com.campus.Campus_Connect.features.registration.entity.EventRegistration;
 import com.campus.Campus_Connect.features.registration.repository.EventRegistrationRepository;
+import com.campus.Campus_Connect.features.registration.entity.enums.RegistrationStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -44,7 +45,8 @@ public class ParticipantServiceImpl implements ParticipantService {
         permissionService.requireManager(eventId);
 
         List<EventRegistration> registrations =
-                registrationRepository.findByEventId(eventId);
+                registrationRepository.findParticipantsByEventIdAndStatusIn(
+                        eventId, RegistrationStatus.HOST_VISIBLE);
 
         List<SoloParticipantResponse> soloParticipants =
                 new ArrayList<>();
@@ -131,6 +133,7 @@ public class ParticipantServiceImpl implements ParticipantService {
                             )
                             .memberCount(members.size())
                             .members(members)
+                            .status(teamRegistrationList.get(0).getStatus().name())
                             .build();
 
             teams.add(teamResponse);

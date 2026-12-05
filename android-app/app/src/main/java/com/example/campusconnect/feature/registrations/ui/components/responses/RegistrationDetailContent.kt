@@ -45,6 +45,7 @@ import com.example.campusconnect.feature.registrations.model.RegistrationDetailR
 import com.example.campusconnect.feature.registrations.model.RegistrationMemberDetail
 import com.example.campusconnect.feature.registrations.model.ResponseAnswer
 import com.example.campusconnect.feature.registrations.model.shortName
+import com.example.campusconnect.core.components.AppAvatar
 
 /** How much of a registration's detail to show. [Full] has no limits or truncation. */
 data class DetailLimits(
@@ -74,6 +75,7 @@ fun RegistrationDetailBody(
     selectedUserId: Int?,
     onSelectMember: (Int) -> Unit,
     limits: DetailLimits,
+    onNavigateToProfile: (Int) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     if (detail.isEmpty) {
@@ -111,6 +113,7 @@ fun RegistrationDetailBody(
                     selectedUserId = member.userId,
                     leaderUserId = detail.leaderUserId,
                     onSelect = onSelectMember,
+                    onNavigateToProfile = onNavigateToProfile,
                 )
                 SubtleDivider()
             }
@@ -212,6 +215,7 @@ private fun MemberSelector(
     selectedUserId: Int,
     leaderUserId: Int?,
     onSelect: (Int) -> Unit,
+    onNavigateToProfile: (Int) -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -224,17 +228,19 @@ private fun MemberSelector(
                 Box(Modifier.width(1.dp).height(16.dp).background(CardBorder))
             }
             MemberTab(
-                name = member.shortName(index),
+                member = member,
+                name = member.displayName?.takeIf(String::isNotBlank) ?: member.shortName(index),
                 isLeader = member.userId == leaderUserId,
                 selected = member.userId == selectedUserId,
                 onClick = { onSelect(member.userId) },
+                onAvatarClick = { onNavigateToProfile(member.userId) },
             )
         }
     }
 }
 
 @Composable
-private fun MemberTab(name: String, isLeader: Boolean, selected: Boolean, onClick: () -> Unit) {
+private fun MemberTab(member: RegistrationMemberDetail, name: String, isLeader: Boolean, selected: Boolean, onClick: () -> Unit, onAvatarClick: () -> Unit) {
     val underline by animateColorAsState(if (selected) AccentPurple else Color.Transparent, label = "memberUnderline")
 
     Column(
@@ -242,9 +248,11 @@ private fun MemberTab(name: String, isLeader: Boolean, selected: Boolean, onClic
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(
-            modifier = Modifier.padding(top = 12.dp, bottom = 8.dp),
+            modifier = Modifier.padding(top = 10.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            AppAvatar(entityId = member.userId, displayName = name, imageUrl = member.avatarUrl, size = 30.dp, onClick = onAvatarClick)
+            Spacer(Modifier.width(6.dp))
             if (isLeader) {
                 Icon(CrownIcon, contentDescription = "Team leader", tint = CrownGold, size = 14.dp)
                 Spacer(Modifier.width(4.dp))

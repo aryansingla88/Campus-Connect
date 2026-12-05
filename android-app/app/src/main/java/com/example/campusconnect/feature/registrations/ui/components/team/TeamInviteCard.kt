@@ -36,6 +36,7 @@ internal fun TeamInviteCard(
     invite: TeamInvite,
     pending: Boolean,
     onResponse: (accept: Boolean) -> Unit,
+    onViewProfile: (Int) -> Unit = {},
 ) {
     val hasSize = invite.maxMembers > 0
     val hasMembers = invite.members.isNotEmpty() || invite.memberNames.isNotEmpty()
@@ -57,7 +58,7 @@ internal fun TeamInviteCard(
 
             if (hasSize || hasMembers || invite.sentAgo.isNotBlank()) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (hasMembers) MemberAvatarStack(invite.members, invite.memberNames)
+                    if (hasMembers) MemberAvatarStack(invite.members, invite.memberNames, onViewProfile = onViewProfile)
                     if (hasSize) {
                         Row(Modifier.clip(CircleShape).background(Color(0xFFF4F1EF)).padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Outlined.Groups, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(15.dp))
@@ -96,6 +97,7 @@ private fun MemberAvatarStack(
     fallbackNames: List<String>,
     size: Dp = 32.dp,
     overlap: Dp = 10.dp,
+    onViewProfile: (Int) -> Unit = {},
 ) {
     val step = size - overlap
     if (members.isNotEmpty()) {
@@ -113,6 +115,7 @@ private fun MemberAvatarStack(
                         displayName = member.name,
                         imageUrl = member.avatarUrl,
                         size = size,
+                        onClick = { onViewProfile(member.userId) },
                     )
                 }
             }

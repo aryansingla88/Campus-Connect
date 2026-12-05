@@ -29,6 +29,7 @@ public class ParticipantMapper {
                 .admissionYear(registration.getUser().getProfile().getAdmissionYear())
                 .academicStatus(display.getAcademicStatus())
                 .avatarUrl(display.getAvatarUrl())
+                .status(registration.getStatus().name())
                 .build();
     }
 

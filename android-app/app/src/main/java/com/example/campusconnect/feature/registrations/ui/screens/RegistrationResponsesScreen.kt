@@ -72,6 +72,7 @@ fun RegistrationResponsesScreen(
     onBack: () -> Unit,
     onFullResponse: (RegistrationResponseItem) -> Unit = {},
     onRefresh: () -> Unit = {},
+    onNavigateToProfile: (Int) -> Unit = {},
     viewModel: RegistrationResponsesViewModel = viewModel(
         factory = RegistrationDependencies.registrationResponsesViewModelFactory,
     ),
@@ -333,6 +334,7 @@ fun RegistrationResponsesScreen(
                             onFullResponse = { onFullResponse(response) },
                             onReview = { approve -> viewModel.reviewRegistration(response.id, approve) },
                             isReviewing = listState.reviewingRegistrationId == response.id,
+                            onNavigateToProfile = onNavigateToProfile,
                         )
                     }
                 }

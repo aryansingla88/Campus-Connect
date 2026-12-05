@@ -74,6 +74,7 @@ internal fun RegistrationResponseCard(
     onFullResponse: () -> Unit,
     onReview: (Boolean) -> Unit,
     isReviewing: Boolean,
+    onNavigateToProfile: (Int) -> Unit = {},
 ) {
     val arrowRotation by animateFloatAsState(if (expanded) -90f else 0f, label = "arrowRotation")
 
@@ -88,7 +89,7 @@ internal fun RegistrationResponseCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(11.dp),
         ) {
-            RegistrationAvatar(response)
+            RegistrationAvatar(response, onClick = { response.userId?.let(onNavigateToProfile) })
 
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
@@ -172,6 +173,7 @@ internal fun RegistrationResponseCard(
                             selectedUserId = selectedUserId,
                             onSelectMember = onSelectMember,
                             limits = DetailLimits.Inline,
+                            onNavigateToProfile = onNavigateToProfile,
                         )
                         if (!detailState.detail.isEmpty) {
                             Spacer(Modifier.height(4.dp))
@@ -214,7 +216,7 @@ internal fun registrationTypeLabel(response: RegistrationResponseItem): String =
     }
 
 @Composable
-internal fun RegistrationAvatar(response: RegistrationResponseItem, size: Dp = 48.dp) {
+internal fun RegistrationAvatar(response: RegistrationResponseItem, size: Dp = 48.dp, onClick: (() -> Unit)? = null) {
     if (response.type == RegistrationResponseType.TEAM) {
         Box(
             modifier = Modifier.size(size).background(TeamsBg, CircleShape),
@@ -228,7 +230,7 @@ internal fun RegistrationAvatar(response: RegistrationResponseItem, size: Dp = 4
             )
         }
     } else {
-        AppAvatar(entityId = response.id, displayName = response.name ?: "Registrant", size = size)
+        AppAvatar(entityId = response.userId ?: response.id, displayName = response.name ?: "Registrant", imageUrl = response.avatarUrl, size = size, onClick = onClick)
     }
 }
 
