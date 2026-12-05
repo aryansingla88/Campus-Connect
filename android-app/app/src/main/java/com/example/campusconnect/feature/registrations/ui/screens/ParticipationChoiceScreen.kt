@@ -83,11 +83,21 @@ fun ParticipationChoiceScreen(
     onBack: () -> Unit,
     onExitModule: () -> Unit = onBack,
     deletingTeam: Boolean = false,
+    hasActiveJoinRequests: Boolean = false,
+    checkingJoinRequests: Boolean = false,
+    clearingJoinRequests: Boolean = false,
+    onClearJoinRequests: () -> Unit = {},
 ) {
-    val nextEnabled = if (assignedTeamName != null) true
-    else selected != null &&
-            (selected != ParticipationMode.CREATE_TEAM || teamNameAvailable == true) &&
-            !checkingTeamName
+    val participationChoicesBlocked =
+        checkingJoinRequests || hasActiveJoinRequests || clearingJoinRequests
+    val continueToTeamPortal = assignedTeamName == null && hasActiveJoinRequests
+    val nextEnabled = when {
+        assignedTeamName != null -> true
+        continueToTeamPortal -> !checkingJoinRequests && !clearingJoinRequests
+        else -> !participationChoicesBlocked && selected != null &&
+                (selected != ParticipationMode.CREATE_TEAM || teamNameAvailable == true) &&
+                !checkingTeamName
+    }
 
     Scaffold(
         modifier = Modifier.flowPageBackground(),
@@ -103,9 +113,13 @@ fun ParticipationChoiceScreen(
             ChoiceBottomBar(
                 onBack = onBack,
                 onNext = onNext,
-                nextEnabled = nextEnabled && !deletingTeam,
-                backEnabled = !deletingTeam,
+                nextEnabled = nextEnabled &&
+                        !deletingTeam &&
+                        !clearingJoinRequests &&
+                        !checkingJoinRequests,
+                backEnabled = !deletingTeam && !clearingJoinRequests,
                 loading = creatingTeam,
+                continueToTeamPortal = continueToTeamPortal,
             )
         },
     ) { padding ->
@@ -125,10 +139,29 @@ fun ParticipationChoiceScreen(
             )
             Spacer(Modifier.height(2.dp))
 
-            androidx.compose.animation.AnimatedVisibility(visible = deletingTeam) {
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(OrangeLight).padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = OrangePrimary)
-                    Text("Deleting team...", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+            AnimatedVisibility(
+                visible = deletingTeam || clearingJoinRequests || checkingJoinRequests
+            ) {
+                Row(
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(OrangeLight)
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = OrangePrimary,
+                    )
+                    Text(
+                        text = when {
+                            checkingJoinRequests -> "Checking existing join requests..."
+                            clearingJoinRequests -> "Clearing join requests..."
+                            else -> "Deleting team..."
+                        },
+                    )
                 }
             }
 
@@ -139,40 +172,53 @@ fun ParticipationChoiceScreen(
                     onDeleteTeam = onDeleteAssignedTeam,
                     deleting = deletingTeam,
                 )
+            } else if (hasActiveJoinRequests) {
+                ActiveJoinRequestNotice(
+                    clearing = clearingJoinRequests,
+                    onClearRequests = onClearJoinRequests,
+                )
             } else {
-                ParticipationOptionCard(
-                    icon = Icons.Outlined.GroupAdd,
-                    iconBackground = OrangeLight,
-                    iconTint = OrangePrimary,
-                    title = "Create a new team",
-                    description = "Become a team leader and invite others later.",
-                    selected = selected == ParticipationMode.CREATE_TEAM,
-                    onClick = { onSelect(ParticipationMode.CREATE_TEAM) },
-                )
-                ParticipationOptionCard(
-                    icon = Icons.Outlined.PersonSearch,
-                    iconBackground = JoinBg,
-                    iconTint = JoinFg,
-                    title = "Join an existing team",
-                    description = "Browse and request to join available teams.",
-                    selected = selected == ParticipationMode.JOIN_TEAM,
-                    onClick = { onSelect(ParticipationMode.JOIN_TEAM) },
-                )
-                if (allowSolo) {
-                    ParticipationOptionCard(
-                        icon = Icons.Outlined.Person,
-                        iconBackground = SoloBg,
-                        iconTint = SoloFg,
-                        title = "Continue solo",
-                        description = "Participate individually in this event.",
-                        note = "(Solo registration is allowed (min 1 member).)",
-                        selected = selected == ParticipationMode.SOLO,
-                        onClick = { onSelect(ParticipationMode.SOLO) },
-                    )
+                AnimatedVisibility(visible = !participationChoicesBlocked) {
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        ParticipationOptionCard(
+                            icon = Icons.Outlined.GroupAdd,
+                            iconBackground = OrangeLight,
+                            iconTint = OrangePrimary,
+                            title = "Create a new team",
+                            description = "Become a team leader and invite others later.",
+                            selected = selected == ParticipationMode.CREATE_TEAM,
+                            onClick = { onSelect(ParticipationMode.CREATE_TEAM) },
+                        )
+                        ParticipationOptionCard(
+                            icon = Icons.Outlined.PersonSearch,
+                            iconBackground = JoinBg,
+                            iconTint = JoinFg,
+                            title = "Join an existing team",
+                            description = "Browse and request to join available teams.",
+                            selected = selected == ParticipationMode.JOIN_TEAM,
+                            onClick = { onSelect(ParticipationMode.JOIN_TEAM) },
+                        )
+                        if (allowSolo) {
+                            ParticipationOptionCard(
+                                icon = Icons.Outlined.Person,
+                                iconBackground = SoloBg,
+                                iconTint = SoloFg,
+                                title = "Continue solo",
+                                description = "Participate individually in this event.",
+                                note = "(Solo registration is allowed (min 1 member).)",
+                                selected = selected == ParticipationMode.SOLO,
+                                onClick = { onSelect(ParticipationMode.SOLO) },
+                            )
+                        }
+                    }
                 }
             }
 
-            AnimatedVisibility(visible = assignedTeamName == null && selected == ParticipationMode.CREATE_TEAM) {
+            AnimatedVisibility(
+                visible = assignedTeamName == null &&
+                    !participationChoicesBlocked &&
+                    selected == ParticipationMode.CREATE_TEAM
+            ) {
                 TeamNameSection(
                     teamName = teamName,
                     teamNameAvailable = teamNameAvailable,
@@ -188,6 +234,52 @@ fun ParticipationChoiceScreen(
     }
 }
 
+@Composable
+private fun ActiveJoinRequestNotice(
+    clearing: Boolean,
+    onClearRequests: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        SectionCard(
+            headerBg = StatusHeaderBg,
+            chipBg = StatusChipBg,
+            chipIcon = Icons.Outlined.Info,
+            chipIconTint = OrangePrimary,
+            chipText = "Current status",
+            chipTextColor = StatusChipFg,
+        ) {
+            Text("Active join request in a team", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "You have one or more pending requests to join a team. You can change your participation mode after clearing them.",
+                fontSize = 14.sp,
+                color = TextSecondary,
+            )
+        }
+        SectionCard(
+            headerBg = ActionHeaderBg,
+            chipBg = ActionChipBg,
+            chipIcon = Icons.Outlined.EditNote,
+            chipIconTint = ActionChipFg,
+            chipText = "What can you do?",
+            chipTextColor = ActionChipFg,
+        ) {
+            Text("Clear all requests to change your mode of participation OR Continue.", fontSize = 14.sp, color = TextPrimary)
+            Spacer(Modifier.height(14.dp))
+            Button(
+                onClick = onClearRequests,
+                enabled = !clearing,
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = DangerFg),
+            ) {
+                if (clearing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
+                else Text("Clear all requests", fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
 /** Back + Next buttons for this screen. */
 @Composable
 private fun ChoiceBottomBar(
@@ -196,6 +288,7 @@ private fun ChoiceBottomBar(
     nextEnabled: Boolean,
     backEnabled: Boolean,
     loading: Boolean,
+    continueToTeamPortal: Boolean,
 ) {
     Surface(color = Color.White, shadowElevation = 8.dp) {
         Row(
@@ -239,6 +332,26 @@ private fun ChoiceBottomBar(
                 ) {
                     if (loading) {
                         CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Color.White)
+                    } else if (continueToTeamPortal) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text(
+                                "Continue",
+                                fontSize = 16.sp,
+                                lineHeight = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                            )
+                            Text(
+                                "(Team Portal)",
+                                fontSize = 11.sp,
+                                lineHeight = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Color.White.copy(alpha = 0.9f),
+                            )
+                        }
                     } else {
                         Text("Next", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White)
                         Spacer(Modifier.width(10.dp))

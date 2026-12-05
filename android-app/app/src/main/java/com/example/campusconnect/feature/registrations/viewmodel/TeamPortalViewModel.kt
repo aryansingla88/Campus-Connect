@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 sealed interface PortalState {
     data object Loading : PortalState
@@ -38,10 +39,14 @@ data class TeamPortalUiState(
     val creatingTeam: Boolean = false,
     val requestedTeamIds: Set<Int> = emptySet(),
     val pendingTeamIds: Set<Int> = emptySet(),
+    val cancellingTeamRequestIds: Set<Int> = emptySet(),
+    val clearingJoinRequests: Boolean = false,
     val respondedInviteIds: Set<Int> = emptySet(),
     val pendingInviteIds: Set<Int> = emptySet(),
     val pendingJoinRequestIds: Set<Int> = emptySet(),
     val pendingInviteSendIds: Set<Int> = emptySet(),
+    val inviteCandidateQuery: String = "",
+    val searchingInviteCandidates: Boolean = false,
     val transientError: String? = null,
 )
 
@@ -53,6 +58,8 @@ class TeamPortalViewModel(private val repository: TeamRepository) : ViewModel() 
     private var actionGeneration = 0L
     private var portalJob: Job? = null
     private val pendingActions = mutableSetOf<String>()
+    private var candidateSearchJob: Job? = null
+    private var candidateSearchGeneration = 0L
 
     /** Synchronizes the participant-owned session without fetching or resetting portal/name state. */
     fun syncSession(session: RegistrationSession) {
@@ -77,10 +84,14 @@ class TeamPortalViewModel(private val repository: TeamRepository) : ViewModel() 
                     creatingTeam = false,
                     requestedTeamIds = emptySet(),
                     pendingTeamIds = emptySet(),
+                    cancellingTeamRequestIds = emptySet(),
+                    clearingJoinRequests = false,
                     respondedInviteIds = emptySet(),
                     pendingInviteIds = emptySet(),
                     pendingJoinRequestIds = emptySet(),
                     pendingInviteSendIds = emptySet(),
+                    inviteCandidateQuery = "",
+                    searchingInviteCandidates = false,
                     transientError = null,
                 )
             }
@@ -117,8 +128,12 @@ class TeamPortalViewModel(private val repository: TeamRepository) : ViewModel() 
         portalJob = viewModelScope.launch {
             // Fetch the portal once. Search and tag filtering are intentionally local UI operations.
             repository.getTeamPortal(session.eventId, session.registrationId, null).fold(
-                onSuccess = { data -> if (isCurrent(session, generation)) _state.update {
-                    it.copy(portal = PortalState.Loaded(data), requestedTeamIds = data.pendingTeamRequestIds)
+                onSuccess = { data -> if (isCurrent(session, generation)) {
+                    _state.update { it.copy(portal = PortalState.Loaded(data), requestedTeamIds = data.pendingTeamRequestIds) }
+                    val activeCandidateQuery = _state.value.inviteCandidateQuery
+                    if (data.currentUserIsLeader && activeCandidateQuery.isNotBlank()) {
+                        onInviteCandidateQueryChange(activeCandidateQuery)
+                    }
                 } },
                 onFailure = { error -> if (isCurrent(session, generation)) _state.update {
                     it.copy(portal = PortalState.Failed(error.message ?: "Couldn't load teams."))
@@ -135,6 +150,44 @@ class TeamPortalViewModel(private val repository: TeamRepository) : ViewModel() 
     }
 
     fun onTagFilterChange(tag: String?) = _state.update { it.copy(tagFilter = tag) }
+    /** Server-side search is scoped to invite candidates only; join requests remain untouched. */
+    fun onInviteCandidateQueryChange(query: String) {
+        _state.update { it.copy(inviteCandidateQuery = query) }
+        val session = _state.value.session ?: return
+        val data = (_state.value.portal as? PortalState.Loaded)?.data ?: return
+        if (!data.currentUserIsLeader || data.currentTeam == null) return
+        candidateSearchJob?.cancel()
+        val token = ++candidateSearchGeneration
+        val normalized = query.trim()
+        if (normalized.isBlank()) {
+            candidateSearchJob = viewModelScope.launch {
+                repository.searchInviteCandidates(session.eventId, "").fold(
+                    onSuccess = { candidates -> if (token == candidateSearchGeneration && isCurrent(session)) {
+                        _state.update { current ->
+                            val loaded = current.portal as? PortalState.Loaded
+                            if (loaded == null) current else current.copy(portal = PortalState.Loaded(loaded.data.copy(inviteCandidates = candidates)), searchingInviteCandidates = false)
+                        }
+                    } },
+                    onFailure = { error -> if (token == candidateSearchGeneration && isCurrent(session)) _state.update { it.copy(searchingInviteCandidates = false, transientError = error.message ?: "Couldn't load invite candidates.") } },
+                )
+            }
+            return
+        }
+        _state.update { it.copy(searchingInviteCandidates = true, transientError = null) }
+        candidateSearchJob = viewModelScope.launch {
+            delay(300)
+            repository.searchInviteCandidates(session.eventId, normalized).fold(
+                onSuccess = { candidates -> if (token == candidateSearchGeneration && isCurrent(session) && _state.value.inviteCandidateQuery.trim() == normalized) {
+                    _state.update { current ->
+                        val loaded = current.portal as? PortalState.Loaded
+                        if (loaded == null) current else current.copy(portal = PortalState.Loaded(loaded.data.copy(inviteCandidates = candidates)), searchingInviteCandidates = false)
+                    }
+                } },
+                onFailure = { error -> if (token == candidateSearchGeneration && isCurrent(session)) _state.update { it.copy(searchingInviteCandidates = false, transientError = error.message ?: "Couldn't search invite candidates.") } },
+            )
+        }
+    }
+
     fun onTeamNameChange(value: String) {
         actionGeneration++
         _state.update { it.copy(teamName = value, checkingTeamName = false, teamNameAvailable = null, transientError = null) }
@@ -247,6 +300,59 @@ class TeamPortalViewModel(private val repository: TeamRepository) : ViewModel() 
                 } },
             )
         }
+    }
+
+    fun clearAllJoinRequests(onComplete: (Result<Unit>) -> Unit = {}) {
+        val session = _state.value.session ?: return
+        val data = (_state.value.portal as? PortalState.Loaded)?.data
+        val requestIds = data?.pendingTeamRequestIdByTeam?.values?.distinct().orEmpty()
+        if (requestIds.isEmpty() || _state.value.clearingJoinRequests) return
+        _state.update { it.copy(clearingJoinRequests = true, transientError = null) }
+        viewModelScope.launch {
+            var failure: Throwable? = null
+            for (requestId in requestIds) {
+                repository.cancelTeamRequest(requestId).onFailure { failure = it; return@onFailure }
+                if (failure != null) break
+            }
+            if (failure == null) {
+                _state.update { it.copy(clearingJoinRequests = false) }
+                refresh()
+                onComplete(Result.success(Unit))
+            } else {
+                _state.update { it.copy(clearingJoinRequests = false, transientError = failure?.message ?: "Could not clear all requests.") }
+                refresh()
+                onComplete(Result.failure(failure!!))
+            }
+        }
+    }
+
+    fun cancelJoinRequest(teamId: Int) {
+        val session = _state.value.session ?: return
+        val data = (_state.value.portal as? PortalState.Loaded)?.data ?: return
+        val requestId = data.pendingTeamRequestIdByTeam[teamId] ?: run {
+            _state.update { it.copy(transientError = "Could not find your pending request. Refresh and try again.") }
+            return
+        }
+        action(
+            key = "cancel-join:$requestId",
+            operation = { repository.cancelTeamRequest(requestId) },
+            onSuccess = { state ->
+                val loaded = state.portal as? PortalState.Loaded
+                val updatedData = loaded?.data?.copy(
+                    pendingTeamRequestIds = loaded.data.pendingTeamRequestIds - teamId,
+                    pendingTeamRequestIdByTeam = loaded.data.pendingTeamRequestIdByTeam - teamId,
+                )
+                state.copy(
+                    requestedTeamIds = state.requestedTeamIds - teamId,
+                    cancellingTeamRequestIds = state.cancellingTeamRequestIds - teamId,
+                    portal = if (loaded != null && updatedData != null) PortalState.Loaded(updatedData) else state.portal,
+                )
+            },
+            onError = "Could not cancel your join request.",
+            addPending = { it.copy(cancellingTeamRequestIds = it.cancellingTeamRequestIds + teamId) },
+            refreshAfter = true,
+            sessionOverride = session,
+        )
     }
 
     fun respondToInvite(invite: TeamInvite, accept: Boolean, onAccepted: (TeamInvite) -> Unit = {}) = action("invite:${invite.id}",

@@ -28,6 +28,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material.ExperimentalMaterialApi
+import androidx.compose.material.pullrefresh.pullRefresh
+import androidx.compose.material.pullrefresh.rememberPullRefreshState
+import com.example.campusconnect.core.ui.LegacyRefreshOverlay
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -54,6 +58,7 @@ import com.example.campusconnect.feature.registrations.viewmodel.RegistrationRes
  * no question limits and no answer truncation. Shares [viewModel] with the list,
  * so already-loaded data is reused (no refetch) and the selected member carries over.
  */
+@OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun RegistrationResponseDetailScreen(
     eventId: Int,
@@ -69,6 +74,11 @@ fun RegistrationResponseDetailScreen(
     val listState by viewModel.listState.collectAsState()
     val belongsToCurrentEvent = listState.eventId == eventId
     val state = detailStates[registrationId].takeIf { belongsToCurrentEvent }
+    val isRefreshing = state is RegistrationDetailState.Loading
+    val pullRefreshState = rememberPullRefreshState(
+        refreshing = isRefreshing,
+        onRefresh = { viewModel.loadDetails(eventId, registrationId, force = true) },
+    )
 
     // No-op when the list already loaded this registration.
     LaunchedEffect(eventId, registrationId, belongsToCurrentEvent, loadDetailsOnEnter) {
@@ -79,14 +89,15 @@ fun RegistrationResponseDetailScreen(
         containerColor = CardBg,
             topBar = { DetailTopBar(response, onBack, onMore) },
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .navigationBarsPadding(),
-        ) {
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().padding(padding).pullRefresh(pullRefreshState)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp)
+                        .navigationBarsPadding(),
+                ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -147,7 +158,10 @@ fun RegistrationResponseDetailScreen(
                 )
             }
 
-            Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(24.dp))
+                }
+            }
+            LegacyRefreshOverlay(visible = isRefreshing)
         }
     }
 }

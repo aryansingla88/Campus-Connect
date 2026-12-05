@@ -159,9 +159,26 @@ class MapViewModel(
             hasMapBeenActivated = true
             return
         }
-        when (_uiState.value.mode) {
+        val current = _uiState.value
+        when (current.mode) {
             MapMode.HOME -> refreshMarkersOnReturn(MarkerType.POI)
-            MapMode.EVENT -> refreshMarkersOnReturn(MarkerType.EVENT)
+            MapMode.EVENT -> {
+                refreshMarkersOnReturn(MarkerType.EVENT)
+
+                // Registration can be completed in a destination above the map.
+                // The marker refresh updates marker geometry/data, but the selected
+                // event preview is a separate cached response. Reload it on return so
+                // registrationStatus (e.g. PENDING -> CONFIRMED) is not left stale.
+                val selectedEvent = current.selectedMarker as? EventMarkerData
+                if (selectedEvent != null) {
+                    detailLoadJob?.cancel()
+                    _uiState.value = _uiState.value.copy(
+                        isDetailLoading = true,
+                        detailErrorMessage = null,
+                    )
+                    detailLoadJob = loadSelectedMarkerDetails(selectedEvent)
+                }
+            }
             MapMode.SHOP, MapMode.POSTER -> Unit
         }
     }

@@ -258,7 +258,9 @@ internal fun RegisterActionButton(
     label: String,
     enabled: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showCheck: Boolean = false,
+    onCheckClick: () -> Unit = {},
 ) {
     val status = registrationStatus?.uppercase()
     val registered = status == "CONFIRMED"
@@ -299,48 +301,82 @@ internal fun RegisterActionButton(
         else -> Color.White
     }
 
-    Row(
+    Box(
         modifier = modifier
-            .height(42.dp)
-            .clip(ActionButtonShape)
-            .background(backgroundColor)
-            .then(
-                if (accentColor != null) {
-                    Modifier.border(
-                        width = ActionButtonBorder,
-                        color = accentColor,
-                        shape = ActionButtonShape
-                    )
-                } else {
-                    Modifier
-                }
-            )
-            .clickable(enabled = registered || (enabled && !waitingReview && !rejected), onClick = onClick),
-        horizontalArrangement =
-            Arrangement.Center,
-        verticalAlignment =
-            Alignment.CenterVertically
+            .fillMaxWidth()
+            .height(if (registered && showCheck) 50.dp else 42.dp)
     ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(42.dp)
+                .align(Alignment.BottomCenter)
+                .clip(ActionButtonShape)
+                .background(backgroundColor)
+                .then(
+                    if (accentColor != null) {
+                        Modifier.border(
+                            width = ActionButtonBorder,
+                            color = accentColor,
+                            shape = ActionButtonShape
+                        )
+                    } else {
+                        Modifier
+                    }
+                )
+                .then(
+                    if (registered) Modifier
+                    else Modifier.clickable(
+                        enabled = enabled && !waitingReview && !rejected,
+                        onClick = onClick
+                    )
+                ),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = displayIcon,
+                contentDescription = displayLabel,
+                tint = contentColor,
+                modifier = Modifier.size(20.dp)
+            )
 
-        Icon(
-            imageVector =
-                displayIcon,
-            contentDescription =
-                displayLabel,
-            tint = contentColor,
-            modifier = Modifier.size(20.dp)
-        )
+            Spacer(Modifier.width(8.dp))
 
-        Spacer(
-            modifier = Modifier.width(8.dp)
-        )
+            Text(
+                text = displayLabel,
+                color = contentColor,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
 
-        Text(
-            text =
-                displayLabel,
-            color = contentColor,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold
-        )
+        if (registered && showCheck) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(y = (-1).dp, x = 2.dp)
+                    .height(22.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xFF18864B))
+                    .clickable(onClick = onCheckClick)
+                    .padding(horizontal = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(12.dp)
+                )
+                Text(
+                    text = "Check",
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
     }
 }

@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.campusconnect.feature.registrations.model.RegistrationQuickFields
 import com.example.campusconnect.feature.registrations.model.RegistrationSession
@@ -58,6 +59,79 @@ fun NavGraphBuilder.RegistrationNav(
             navController = navController,
             viewModel = registrationViewModel,
         )
+    }
+
+    // Participant's own full response, opened from the event preview Check action.
+    composable(
+        route = "my_registration_detail/{eventId}",
+        arguments = listOf(navArgument("eventId") { type = NavType.IntType }),
+    ) { backStackEntry ->
+        val eventId = backStackEntry.arguments?.getInt("eventId") ?: return@composable
+        val responseViewModel: RegistrationResponsesViewModel = viewModel(
+            viewModelStoreOwner = backStackEntry,
+            factory = RegistrationDependencies.registrationResponsesViewModelFactory,
+        )
+        val responseState by responseViewModel.listState.collectAsState()
+        var registrationId by remember(backStackEntry) { mutableStateOf<Int?>(null) }
+        var loadingError by remember(backStackEntry) { mutableStateOf<String?>(null) }
+        var loading by remember(backStackEntry) { mutableStateOf(true) }
+
+        LaunchedEffect(eventId) {
+            RegistrationDependencies.registrationRepository.getRegistration(eventId).fold(
+                onSuccess = { snapshot ->
+                    val id = snapshot.registrationId
+                    val status = when (snapshot.status?.uppercase()) {
+                        "CONFIRMED" -> RegistrationResponseStatus.CONFIRMED
+                        "WAITLISTED" -> RegistrationResponseStatus.WAITLISTED
+                        else -> RegistrationResponseStatus.UNKNOWN
+                    }
+                    if (id == null || status == RegistrationResponseStatus.UNKNOWN) {
+                        loadingError = "Your completed registration could not be found."
+                    } else {
+                        registrationId = id
+                        if (snapshot.teamId == null) {
+                            responseViewModel.loadOwnSoloRegistration(eventId, id, status)
+                        } else {
+                            responseViewModel.loadOwnTeamRegistration(eventId, id, status)
+                        }
+                    }
+                    loading = false
+                },
+                onFailure = { error ->
+                    loadingError = error.message ?: "Could not load your registration."
+                    loading = false
+                },
+            )
+        }
+
+        when {
+            loading -> androidx.compose.material3.Surface {
+                androidx.compose.foundation.layout.Box(
+                    Modifier.fillMaxSize(),
+                    contentAlignment = androidx.compose.ui.Alignment.Center
+                ) { androidx.compose.material3.CircularProgressIndicator() }
+            }
+            loadingError != null -> androidx.compose.material3.Surface {
+                androidx.compose.foundation.layout.Column(
+                    Modifier.fillMaxSize().padding(24.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                ) {
+                    androidx.compose.material3.Text(loadingError!!)
+                    androidx.compose.material3.TextButton(onClick = { navController.popBackStack() }) {
+                        androidx.compose.material3.Text("Back")
+                    }
+                }
+            }
+            registrationId != null -> RegistrationResponseDetailScreen(
+                eventId = eventId,
+                registrationId = registrationId!!,
+                response = responseState.registrations.firstOrNull(),
+                viewModel = responseViewModel,
+                onBack = { navController.popBackStack() },
+                loadDetailsOnEnter = false,
+            )
+        }
     }
 
     // Existing participant registration entry. Reuse the same host so the
@@ -153,6 +227,9 @@ fun NavGraphBuilder.RegistrationNav(
                 pendingInviteIds = teamState.pendingInviteIds,
                 pendingJoinRequestIds = teamState.pendingJoinRequestIds,
                 pendingInviteSendIds = teamState.pendingInviteSendIds,
+                inviteCandidateQuery = teamState.inviteCandidateQuery,
+                searchingInviteCandidates = teamState.searchingInviteCandidates,
+                onInviteCandidateQueryChange = teamViewModel::onInviteCandidateQueryChange,
                 onRequestToJoin = { team -> teamViewModel.requestToJoin(team) },
                 onInviteResponse = { invite, accept -> teamViewModel.respondToInvite(invite, accept) },
                 onJoinRequestResponse = { request, accept -> teamViewModel.respondToJoinRequest(request.requestId, accept) },
@@ -163,11 +240,16 @@ fun NavGraphBuilder.RegistrationNav(
                 onErrorShown = teamViewModel::consumeError,
                 onBack = { navController.popBackStack() },
                 onExitModule = { navController.popBackStack() },
+                onGoToMap = { navController.popBackStack() },
                 onDeleteTeam = {},
                 onViewProfile = { userId -> navController.navigateToUserProfile(userId) },
                 onViewTeamResponse = {
                     val id = registrationId
                     if (id != null) navController.navigate("team_registration_response/$eventId/$id")
+                },
+                cancellingTeamRequestIds = teamState.cancellingTeamRequestIds,
+                onCancelJoinRequest = { team ->
+                    teamViewModel.cancelJoinRequest(team.id)
                 },
             )
         }
@@ -502,6 +584,7 @@ private fun ParticipantRegistrationHost(
             if (teamRegistrationId != null) navController.navigate("team_registration_response/$eventId/$teamRegistrationId")
         },
         onBackToEvent = leaveFlow,
+        onGoToMap = leaveFlow,
     )
 }
 

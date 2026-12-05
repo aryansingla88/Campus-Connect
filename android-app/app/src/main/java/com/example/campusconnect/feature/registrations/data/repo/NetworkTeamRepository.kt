@@ -2,6 +2,7 @@ package com.example.campusconnect.feature.registrations.data.repo
 
 import com.example.campusconnect.core.network.RetrofitClient
 import com.example.campusconnect.feature.registrations.data.mapper.pendingJoinTeamIds
+import com.example.campusconnect.feature.registrations.data.mapper.pendingJoinRequestIdByTeam
 import com.example.campusconnect.feature.registrations.data.mapper.toPendingInvites
 import com.example.campusconnect.feature.registrations.data.mapper.toTeamInviteCandidateOrNull
 import com.example.campusconnect.feature.registrations.data.mapper.toTeamJoinRequestOrNull
@@ -44,7 +45,8 @@ class NetworkTeamRepository(
             .requireRegistrationData("Could not load teams.")
             .mapNotNull { it.toTeamSummaryOrNull() }
         val isLeader = currentTeamResponse?.currentUserIsLeader == true
-        val candidates = if (isLeader && currentTeamResponse?.status.equals("PENDING", true)) {
+        val registrationOpen = currentTeamResponse?.registrationOpen != false
+        val candidates = if (isLeader && registrationOpen) {
             searchInviteCandidates(eventId, "").getOrThrow()
         } else emptyList()
         TeamPortalData(
@@ -55,7 +57,9 @@ class NetworkTeamRepository(
             pendingJoinRequests = currentTeamResponse?.pendingJoinRequests.orEmpty().mapNotNull { it.toTeamJoinRequestOrNull() },
             inviteCandidates = candidates,
             pendingTeamRequestIds = pendingRequests,
+            pendingTeamRequestIdByTeam = requests.pendingJoinRequestIdByTeam(),
             canRequestToJoin = assignedTeamId == null && registration.status.equals("PENDING", true),
+            registrationOpen = registrationOpen,
         )
     }
 

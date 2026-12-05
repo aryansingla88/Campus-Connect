@@ -7,6 +7,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.example.campusconnect.feature.registrations.RegistrationDependencies
 import com.example.campusconnect.feature.registrations.model.ParticipationMode
 import com.example.campusconnect.feature.registrations.model.TeamInvite
@@ -20,6 +23,7 @@ import com.example.campusconnect.feature.registrations.ui.components.SubmittingR
 import com.example.campusconnect.feature.registrations.viewmodel.CreateState
 import com.example.campusconnect.feature.registrations.viewmodel.ParticipantRegistrationViewModel
 import com.example.campusconnect.feature.registrations.viewmodel.TeamPortalViewModel
+import com.example.campusconnect.feature.registrations.viewmodel.PortalState
 import com.example.campusconnect.feature.registrations.viewmodel.SubmissionViewModel
 import com.example.campusconnect.feature.registrations.viewmodel.SubmitPhase
 import com.example.campusconnect.feature.registrations.model.SubmissionReceipt
@@ -38,6 +42,7 @@ fun UserRegistrationFlow(
     onViewProfile: (Int) -> Unit = {},
     onViewTeamResponse: () -> Unit = {},
     onBackToEvent: () -> Unit = onExit,
+    onGoToMap: () -> Unit = onExit,
     onRegistrationClosed: () -> Unit = onExit,
     viewModel: ParticipantRegistrationViewModel = viewModel(factory = RegistrationDependencies.userRegistrationViewModelFactory),
     teamViewModel: TeamPortalViewModel = viewModel(factory = RegistrationDependencies.teamPortalViewModelFactory),
@@ -47,7 +52,44 @@ fun UserRegistrationFlow(
     val teamState by teamViewModel.state.collectAsState()
     val submissionState by submissionViewModel.state.collectAsState()
     val session = state.session
+    var initialJoinRequestCheckComplete by remember(
+        eventId,
+        session?.registrationId
+    ) {
+        mutableStateOf(false)
+    }
 
+    var hasActiveJoinRequests by remember(
+        eventId,
+        session?.registrationId
+    ) {
+        mutableStateOf(false)
+    }
+
+    var previousStep by remember {
+        mutableStateOf(state.step)
+    }
+
+    LaunchedEffect(state.step) {
+        if (
+            previousStep == UserRegistrationStep.TEAM_PORTAL &&
+            state.step == UserRegistrationStep.PARTICIPATION
+        ) {
+            initialJoinRequestCheckComplete = false
+        }
+
+        previousStep = state.step
+    }
+
+    LaunchedEffect(teamState.portal) {
+        val loaded = teamState.portal as? PortalState.Loaded
+        if (loaded != null) {
+            hasActiveJoinRequests =
+                loaded.data.pendingTeamRequestIdByTeam.isNotEmpty()
+
+            initialJoinRequestCheckComplete = true
+        }
+    }
     LaunchedEffect(eventId) { viewModel.start(eventId) }
 
     // Closed registration is an expected business state. Return to the event map
@@ -67,7 +109,9 @@ fun UserRegistrationFlow(
         state.session?.let(teamViewModel::syncSession)
     }
     LaunchedEffect(state.step, state.session) {
-        val portalSession = state.session?.takeIf { state.step == UserRegistrationStep.TEAM_PORTAL } ?: return@LaunchedEffect
+        val portalSession = state.session?.takeIf {
+            state.step == UserRegistrationStep.TEAM_PORTAL || state.step == UserRegistrationStep.PARTICIPATION
+        } ?: return@LaunchedEffect
         teamViewModel.open(portalSession)
     }
     LaunchedEffect(state.session, state.answers) {
@@ -147,6 +191,10 @@ fun UserRegistrationFlow(
                 onSelect = viewModel::selectMode,
                 onNext = {
                     when {
+                        hasActiveJoinRequests && draft.teamId == null -> {
+                            viewModel.setProgress(UserRegistrationStep.TEAM_PORTAL)
+                            viewModel.state.value.session?.let(teamViewModel::open)
+                        }
                         draft.teamId != null -> viewModel.readyForSubmission()
                         state.mode == ParticipationMode.CREATE_TEAM -> teamViewModel.createTeam { created ->
                             viewModel.attachTeam(created.teamId, ParticipationMode.CREATE_TEAM)
@@ -165,6 +213,14 @@ fun UserRegistrationFlow(
                 onBack = { viewModel.back() },
                 onExitModule = onExit,
                 deletingTeam = state.deletingTeam,
+                hasActiveJoinRequests = hasActiveJoinRequests,
+                checkingJoinRequests = !initialJoinRequestCheckComplete,
+                clearingJoinRequests = teamState.clearingJoinRequests,
+                onClearJoinRequests = {
+                    teamViewModel.clearAllJoinRequests {
+                        initialJoinRequestCheckComplete = false
+                    }
+                },
             )
 
             step == UserRegistrationStep.SUBMISSION -> {
@@ -201,10 +257,17 @@ fun UserRegistrationFlow(
                 onTagFilterChange = teamViewModel::onTagFilterChange,
                 requestedTeamIds = teamState.requestedTeamIds,
                 pendingTeamIds = teamState.pendingTeamIds,
+                cancellingTeamRequestIds = teamState.cancellingTeamRequestIds,
                 respondedInviteIds = teamState.respondedInviteIds,
                 pendingInviteIds = teamState.pendingInviteIds,
                 pendingJoinRequestIds = teamState.pendingJoinRequestIds,
                 pendingInviteSendIds = teamState.pendingInviteSendIds,
+                inviteCandidateQuery = teamState.inviteCandidateQuery,
+                searchingInviteCandidates = teamState.searchingInviteCandidates,
+                onInviteCandidateQueryChange = teamViewModel::onInviteCandidateQueryChange,
+                onCancelJoinRequest = { team ->
+                    teamViewModel.cancelJoinRequest(team.id)
+                },
                 onRequestToJoin = { team -> teamViewModel.requestToJoin(team) { requested ->
                     val currentSession = viewModel.state.value.session ?: return@requestToJoin
                     onJoinRequested(requested, currentSession.registrationId, viewModel.state.value.answers)
@@ -228,6 +291,7 @@ fun UserRegistrationFlow(
                     viewModel.consumeError()
                 },
                 onBack = { if (!viewModel.back()) onExit() },
+                onGoToMap = onGoToMap,
                 onViewProfile = onViewProfile,
                 onViewTeamResponse = onViewTeamResponse,
                 onDeleteTeam = {

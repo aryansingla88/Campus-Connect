@@ -27,25 +27,34 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.PersonOutline
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.pullrefresh.pullRefresh
-import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material.ExperimentalMaterialApi
+import androidx.compose.material.pullrefresh.pullRefresh
+import androidx.compose.material.pullrefresh.rememberPullRefreshState
+import com.example.campusconnect.core.ui.LegacyRefreshOverlay
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,6 +66,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,12 +75,15 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.campusconnect.core.components.AppAvatar
-import com.example.campusconnect.core.ui.LegacyRefreshOverlay
+import com.example.campusconnect.core.utils.AcademicUtils
+import com.example.campusconnect.feature.metadata.courses.Course
+import com.example.campusconnect.feature.metadata.courses.CourseRepositoryProvider
 import com.example.campusconnect.feature.registrations.model.TeamInvite
 import com.example.campusconnect.feature.registrations.model.TeamJoinRequest
 import com.example.campusconnect.feature.registrations.model.TeamInviteCandidate
 import com.example.campusconnect.feature.registrations.model.TeamSummary
 import com.example.campusconnect.feature.registrations.model.UserRegistrationStep
+import com.example.campusconnect.feature.registrations.ui.components.FlowPrimaryButton
 import com.example.campusconnect.feature.registrations.ui.components.FlowTopBar
 import com.example.campusconnect.feature.registrations.ui.components.OrangePrimary
 import com.example.campusconnect.feature.registrations.ui.components.TeamListSkeleton
@@ -95,7 +108,7 @@ private val DialogBg = Color(0xFFFFFBFA)
 private val StatPillBg = Color(0xFFF4F1EF)
 private val CloseButtonBg = Color(0xFFEFEBF0)
 
-@OptIn(ExperimentalMaterialApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterialApi::class)
 @Composable
 fun TeamPortalScreen(
     portal: PortalState,
@@ -105,11 +118,16 @@ fun TeamPortalScreen(
     onTagFilterChange: (String?) -> Unit,
     requestedTeamIds: Set<Int>,
     pendingTeamIds: Set<Int>,
+    cancellingTeamRequestIds: Set<Int>,
     respondedInviteIds: Set<Int>,
     pendingInviteIds: Set<Int>,
     pendingJoinRequestIds: Set<Int>,
     pendingInviteSendIds: Set<Int>,
+    inviteCandidateQuery: String,
+    searchingInviteCandidates: Boolean,
+    onInviteCandidateQueryChange: (String) -> Unit,
     onRequestToJoin: (TeamSummary) -> Unit,
+    onCancelJoinRequest: (TeamSummary) -> Unit,
     onInviteResponse: (invite: TeamInvite, accept: Boolean) -> Unit,
     onJoinRequestResponse: (request: TeamJoinRequest, accept: Boolean) -> Unit,
     onInviteCandidate: (TeamInviteCandidate) -> Unit,
@@ -120,26 +138,18 @@ fun TeamPortalScreen(
     onBack: () -> Unit,
     onDeleteTeam: () -> Unit,
     onViewProfile: (Int) -> Unit = {},
-    onViewTeamResponse: () -> Unit = {},
+    onViewTeamResponse: (() -> Unit)? = null,
     onExitModule: () -> Unit = onBack,
+    onGoToMap: () -> Unit = onExitModule,
+
 ) {
     var tab by rememberSaveable { mutableStateOf(TeamPortalTab.TEAMS) }
     var showDeleteConfirmation by rememberSaveable { mutableStateOf(false) }
+    var teamToCancelRequest by remember { mutableStateOf<TeamSummary?>(null) }
     var selectedTeam by remember { mutableStateOf<TeamSummary?>(null) }
     var searchFocused by remember { mutableStateOf(false) }
-    var isPullRefreshing by remember { mutableStateOf(false) }
+    var joinRequestsExpanded by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
-
-    LaunchedEffect(portal) {
-        if (isPullRefreshing && portal !is PortalState.Loading) isPullRefreshing = false
-    }
-
-    val startPortalRefresh: () -> Unit = {
-        if (!isPullRefreshing) {
-            isPullRefreshing = true
-            onRetry()
-        }
-    }
 
     LaunchedEffect(transientError) {
         if (transientError != null) {
@@ -154,7 +164,7 @@ fun TeamPortalScreen(
     val canJoinTeams = currentTeam == null && data?.canRequestToJoin == true
     val invites = data?.invites.orEmpty().filter { it.id !in respondedInviteIds }
     val actionCount = if (isLeader) data?.pendingJoinRequests.orEmpty().size else invites.size
-    val actionLabel = if (isLeader) "Requests" else "Invites"
+    val actionLabel = if (isLeader) "Requests" else "Invitations"
     val discoverableTeams = remember(data?.teams, currentTeam?.id) {
         data?.teams.orEmpty().filterNot { it.id == currentTeam?.id }
     }
@@ -175,10 +185,39 @@ fun TeamPortalScreen(
 
     @Composable
     fun DiscoverTeamCard(team: TeamSummary) {
-        TeamCard(team = team, requested = team.id in requestedTeamIds, pending = team.id in pendingTeamIds, onRequest = { onRequestToJoin(team) }, canRequest = canJoinTeams && !team.isFull, onCardClick = { selectedTeam = team })
+        TeamCard(
+            team = team,
+            requested = team.id in requestedTeamIds,
+            pending = team.id in pendingTeamIds,
+            onRequest = { onRequestToJoin(team) },
+            onCancelRequested = { teamToCancelRequest = team },
+            cancellingRequest = team.id in cancellingTeamRequestIds,
+            canRequest = canJoinTeams && !team.isFull,
+            onCardClick = { selectedTeam = team },
+        )
     }
 
     selectedTeam?.let { team -> TeamDetailsDialog(team, onDismiss = { selectedTeam = null }, onViewProfile = { userId -> selectedTeam = null; onViewProfile(userId) }) }
+
+    teamToCancelRequest?.let { team ->
+        AlertDialog(
+            onDismissRequest = { teamToCancelRequest = null },
+            title = { Text("Cancel join request?") },
+            text = { Text("Your request to join ${team.name} will be withdrawn. You can request to join again later.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        teamToCancelRequest = null
+                        onCancelJoinRequest(team)
+                    },
+                    enabled = team.id !in cancellingTeamRequestIds,
+                ) { Text("Cancel request", color = DangerRed) }
+            },
+            dismissButton = {
+                TextButton(onClick = { teamToCancelRequest = null }) { Text("Keep request") }
+            },
+        )
+    }
 
     if (showDeleteConfirmation) {
         AlertDialog(
@@ -202,14 +241,29 @@ fun TeamPortalScreen(
                 title = "Team Portal",
                 onBack = onExitModule,
                 step = UserRegistrationStep.TEAM_PORTAL.progress,
+                trailingAction = {
+                    FlowPrimaryButton(
+                        label = "Back to Map",
+                        icon = Icons.Outlined.Map,
+                        iconBeforeLabel = true,
+                        onClick = onGoToMap,
+                        modifier = Modifier.width(120.dp),
+                        height = 36.dp,
+                        textSize = 11.sp,
+                        iconSize = 16.dp
+                    )
+                },
             )
         },
     ) { padding ->
-        val pullRefreshState = rememberPullRefreshState(isPullRefreshing, startPortalRefresh)
+        val pullRefreshState = rememberPullRefreshState(
+            refreshing = portal is PortalState.Loading && data != null,
+            onRefresh = onRetry,
+        )
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().padding(padding).pullRefresh(pullRefreshState)) {
                 Column(Modifier.fillMaxSize()) {
-            when (portal) {
+                when (portal) {
                 PortalState.Loading -> TeamListSkeleton()
                 is PortalState.Failed -> ErrorState(portal.message, onRetry)
                 is PortalState.Loaded -> {
@@ -218,7 +272,12 @@ fun TeamPortalScreen(
                         teamCount = discoverableTeams.size + if (currentTeam != null) 1 else 0,
                         actionCount = actionCount,
                         actionLabel = actionLabel,
-                        onSelect = { tab = it },
+                        onSelect = { selected ->
+                            if (selected == TeamPortalTab.ACTIONS && tab != TeamPortalTab.ACTIONS && isLeader) {
+                                joinRequestsExpanded = false
+                            }
+                            tab = selected
+                        },
                     )
                     when (tab) {
                         TeamPortalTab.TEAMS -> {
@@ -258,7 +317,7 @@ fun TeamPortalScreen(
                                             onClick = { selectedTeam = currentTeam },
                                             onContinue = if (isPending) { { onContinueWithTeam(currentTeam) } } else null,
                                             onDelete = if (isLeader && currentTeam.memberCount <= 1 && isPending) { { showDeleteConfirmation = true } } else null,
-                                            onViewResponse = if (!isPending) onViewTeamResponse else null,
+                                            onViewTeamResponse = if (!isPending) onViewTeamResponse else null,
                                         )
                                     }
                                     item(key = "already-in-team-note") { InfoNote("You're already in a team, so requesting to join other teams is turned off. Tap any team to view its members.") }
@@ -285,26 +344,81 @@ fun TeamPortalScreen(
                             ) {
                                 if (isLeader) {
                                     val requests = data?.pendingJoinRequests.orEmpty()
-                                    item(key = "requests-heading") { SectionHeader("Join requests", requests.size) }
-                                    if (requests.isEmpty()) item(key = "requests-empty") { EmptyMessage("No pending join requests.") }
-                                    items(requests, key = { "request-${it.requestId}" }) { request ->
-                                        LeaderJoinRequestItem(
-                                            participantName = request.participantName,
-                                            pending = request.requestId in pendingJoinRequestIds,
-                                            onRespond = { accept -> onJoinRequestResponse(request, accept) },
-                                        )
+                                    item(key = "requests-heading") {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().clickable { joinRequestsExpanded = !joinRequestsExpanded }.padding(vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text("Join requests", modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                                            Text("${requests.size}", color = TextSecondary, fontSize = 12.sp)
+                                            IconButton(onClick = { joinRequestsExpanded = !joinRequestsExpanded }) {
+                                                Icon(
+                                                    imageVector = if (joinRequestsExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                                    contentDescription = if (joinRequestsExpanded) "Collapse join requests" else "Expand join requests",
+                                                    tint = TextSecondary,
+                                                )
+                                            }
+                                        }
+                                    }
+                                    if (joinRequestsExpanded) {
+                                        if (requests.isEmpty()) item(key = "requests-empty") { EmptyMessage("No pending join requests.") }
+                                        items(requests, key = { "request-${it.requestId}" }) { request ->
+                                            LeaderJoinRequestItem(
+                                                participantName = request.participantName,
+                                                avatarUrl = request.avatarUrl,
+                                                userId = request.userId,
+                                                subtitle = listOfNotNull(
+                                                    request.courseName?.takeIf { it.isNotBlank() },
+                                                    request.admissionYear?.toString()
+                                                ).joinToString(" · "),
+                                                pending = request.requestId in pendingJoinRequestIds,
+                                                onRespond = { accept -> onJoinRequestResponse(request, accept) },
+                                            )
+                                        }
                                     }
                                     val candidates = data?.inviteCandidates.orEmpty()
-                                    val teamHasSpace = currentTeam != null && currentTeam.registrationStatus.equals("PENDING", true) && currentTeam.memberCount < currentTeam.maxMembers
+                                    val teamHasSpace = currentTeam != null && data?.registrationOpen == true && currentTeam.memberCount < currentTeam.maxMembers
                                     item(key = "invite-candidates-heading") {
                                         Spacer(Modifier.height(8.dp))
                                         SectionHeader("Invite participants", candidates.size)
+                                        Text("Search eligible event participants and invite them to your team.", fontSize = 12.sp, color = TextSecondary, modifier = Modifier.padding(top = 2.dp))
                                     }
-                                    if (!teamHasSpace && candidates.isNotEmpty()) item(key = "invite-disabled-note") { InfoNote("Your team is full or already registered, so invites are turned off.") }
-                                    if (candidates.isEmpty()) item(key = "candidates-empty") { EmptyMessage("No eligible participants to invite right now.") }
+                                    item(key = "invite-candidate-search") {
+                                        OutlinedTextField(
+                                            value = inviteCandidateQuery,
+                                            onValueChange = onInviteCandidateQueryChange,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            singleLine = true,
+                                            placeholder = { Text("Search by participant name") },
+                                            leadingIcon = { Icon(Icons.Outlined.PersonOutline, contentDescription = null, tint = TextSecondary) },
+                                            trailingIcon = {
+                                                if (searchingInviteCandidates) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = OrangePrimary)
+                                                else if (inviteCandidateQuery.isNotBlank()) IconButton(onClick = { onInviteCandidateQueryChange("") }) { Icon(Icons.Outlined.Close, contentDescription = "Clear search") }
+                                            },
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = TextFieldDefaults.colors(
+                                                focusedContainerColor = Color.White,
+                                                unfocusedContainerColor = Color.White,
+                                                focusedIndicatorColor = OrangePrimary,
+                                                unfocusedIndicatorColor = DividerColor,
+                                            ),
+                                        )
+                                    }
+                                    if (!teamHasSpace) item(key = "invite-disabled-note") {
+                                        InfoNote(if (currentTeam?.isFull == true) "Your team is full, so invitations are disabled." else "The registration deadline has passed, so invitations are closed.")
+                                    }
+                                    if (candidates.isEmpty()) item(key = "candidates-empty") {
+                                        EmptyMessage(if (inviteCandidateQuery.isBlank()) "No eligible participants to invite right now." else "No eligible participants match your search.")
+                                    }
                                     items(candidates, key = { "candidate-${it.registrationId}" }) { candidate ->
                                         LeaderInviteCandidateItem(
                                             displayName = candidate.displayName,
+                                            avatarUrl = candidate.avatarUrl,
+                                            userId = candidate.userId,
+                                            subtitle = listOfNotNull(
+                                                candidate.courseName?.takeIf { it.isNotBlank() },
+                                                candidate.admissionYear?.toString()
+                                            ).joinToString(" · "),
                                             enabled = teamHasSpace && candidate.registrationId !in pendingInviteSendIds,
                                             onInvite = { onInviteCandidate(candidate) },
                                         )
@@ -326,10 +440,10 @@ fun TeamPortalScreen(
                 }
                 }
             }
-            LegacyRefreshOverlay(visible = isPullRefreshing)
+            }
+            LegacyRefreshOverlay(visible = portal is PortalState.Loading && data != null)
         }
     }
-}
 }
 
 private fun LazyListScope.teamSection(key: String, title: String, teams: List<TeamSummary>, emptyText: String?, card: @Composable (TeamSummary) -> Unit) {
@@ -357,7 +471,7 @@ private fun SectionHeader(title: String, count: Int? = null) {
 }
 
 @Composable
-private fun OwnTeamCard(team: TeamSummary, isLeader: Boolean, onClick: () -> Unit, onContinue: (() -> Unit)?, onDelete: (() -> Unit)?, onViewResponse: (() -> Unit)?) {
+private fun OwnTeamCard(team: TeamSummary, isLeader: Boolean, onClick: () -> Unit, onContinue: (() -> Unit)?, onDelete: (() -> Unit)?, onViewTeamResponse: (() -> Unit)?) {
     val openSpots = (team.maxMembers - team.memberCount).coerceAtLeast(0)
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -374,25 +488,8 @@ private fun OwnTeamCard(team: TeamSummary, isLeader: Boolean, onClick: () -> Uni
                     Text(team.name, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(if (isLeader) "You're the leader" else "Led by ${team.leaderName.ifBlank { "—" }}", fontSize = 13.sp, color = TextSecondary)
                 }
-                if (onViewResponse != null) {
-                    Surface(
-                        onClick = onViewResponse,
-                        shape = RoundedCornerShape(11.dp),
-                        color = OrangeTint,
-                        border = BorderStroke(1.dp, OrangePrimary.copy(alpha = 0.22f)),
-                    ) {
-                        Text(
-                            "View Response",
-                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = OrangePrimary,
-                        )
-                    }
-                } else {
-                    Box(Modifier.clip(RoundedCornerShape(8.dp)).background(OrangeTint).padding(horizontal = 10.dp, vertical = 5.dp)) {
-                        Text(if (isLeader) "Leader" else "Member", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = OrangePrimary)
-                    }
+                Box(Modifier.clip(RoundedCornerShape(8.dp)).background(OrangeTint).padding(horizontal = 10.dp, vertical = 5.dp)) {
+                    Text(if (isLeader) "Leader" else "Member", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = OrangePrimary)
                 }
             }
             Spacer(Modifier.height(14.dp))
@@ -411,6 +508,17 @@ private fun OwnTeamCard(team: TeamSummary, isLeader: Boolean, onClick: () -> Uni
                 Spacer(Modifier.height(14.dp))
                 Button(onClick = onContinue, modifier = Modifier.fillMaxWidth().height(46.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary)) {
                     Text("Continue registration", fontWeight = FontWeight.SemiBold)
+                }
+            }
+            if (onViewTeamResponse != null) {
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = onViewTeamResponse,
+                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, OrangePrimary.copy(alpha = 0.55f)),
+                ) {
+                    Text("View Response", fontWeight = FontWeight.SemiBold, color = OrangePrimary)
                 }
             }
             if (onDelete != null) {
@@ -440,6 +548,17 @@ private fun ErrorState(message: String, onRetry: () -> Unit) {
 
 @Composable
 private fun TeamDetailsDialog(team: TeamSummary, onDismiss: () -> Unit, onViewProfile: (Int) -> Unit) {
+    val context = LocalContext.current
+    val courseRepository = remember(context) { CourseRepositoryProvider.getRepository(context) }
+    var courseMap by remember { mutableStateOf<Map<Int, Course>>(emptyMap()) }
+
+    LaunchedEffect(team.id, team.members) {
+        val courseIds = team.members.mapNotNull { it.courseId }.distinct()
+        courseMap = courseIds.mapNotNull { courseId ->
+            courseRepository.getCourseById(courseId)?.let { courseId to it }
+        }.toMap()
+    }
+
     val openSpots = (team.maxMembers - team.memberCount).coerceAtLeast(0)
     val memberCount = if (team.members.isNotEmpty()) team.members.size else team.memberNames.size
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -484,7 +603,7 @@ private fun TeamDetailsDialog(team: TeamSummary, onDismiss: () -> Unit, onViewPr
                             if (index > 0) HorizontalDivider(color = DividerColor)
                             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onViewProfile(member.userId) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.size(50.dp).border(1.5.dp, DividerColor, CircleShape), contentAlignment = Alignment.Center) {
-                                    AppAvatar(entityId = member.userId, displayName = member.name, size = 42.dp)
+                                    AppAvatar(entityId = member.userId, displayName = member.name, imageUrl = member.avatarUrl, size = 42.dp)
                                 }
                                 Spacer(Modifier.width(14.dp))
                                 Column(Modifier.weight(1f)) {
@@ -495,8 +614,16 @@ private fun TeamDetailsDialog(team: TeamSummary, onDismiss: () -> Unit, onViewPr
                                             Text("Leader", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = OrangePrimary, modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(OrangeTint).padding(horizontal = 6.dp, vertical = 2.dp))
                                         }
                                     }
-                                    val subtitle = listOfNotNull(member.courseName, member.academicStatus).joinToString(" · ")
-                                    if (subtitle.isNotBlank()) Text(subtitle, fontSize = 13.sp, color = TextSecondary)
+                                    val subtitle = if (member.courseId != null && member.admissionYear != null) {
+                                        courseMap[member.courseId]?.let { course ->
+                                            AcademicUtils.buildSubtitle(
+                                                course = course,
+                                                admissionYear = member.admissionYear,
+                                                academicStatus = member.academicStatus,
+                                            )
+                                        }.orEmpty()
+                                    } else ""
+                                    if (subtitle.isNotBlank()) Text(subtitle, fontSize = 13.sp, color = TextSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 }
                                 Icon(Icons.Outlined.ChevronRight, contentDescription = "View profile", tint = TextSecondary)
                             }

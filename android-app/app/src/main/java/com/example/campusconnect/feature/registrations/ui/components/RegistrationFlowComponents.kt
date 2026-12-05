@@ -1,3 +1,4 @@
+
 package com.example.campusconnect.feature.registrations.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
@@ -20,9 +21,12 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.campusconnect.feature.registrations.model.USER_REGISTRATION_TOTAL_STEPS
+
 internal val FlowDanger = Color(0xFFD32F2F)
 internal val FlowFieldBorder = Color(0xFFE2E4E8)
 internal val FlowDisabledBg = Color(0xFFF1F1F3)
@@ -40,36 +44,66 @@ internal val FlowPageBrush = Brush.verticalGradient(
 
 internal fun Modifier.flowPageBackground(): Modifier = background(FlowPageBrush)
 
-internal fun flowPrimaryBrush(): Brush = Brush.verticalGradient(listOf(lerp(OrangePrimary, OrangeGlow, 0.45f), OrangePrimary))
+internal fun flowPrimaryBrush(): Brush = Brush.verticalGradient(
+    listOf(lerp(OrangePrimary, OrangeGlow, 0.45f), OrangePrimary)
+)
 
 @Composable
-internal fun FlowTopBar(
+fun FlowTopBar(
     title: String,
     onBack: () -> Unit,
     step: Int? = null,
     totalSteps: Int = USER_REGISTRATION_TOTAL_STEPS,
     backEnabled: Boolean = true,
+    trailingAction: (@Composable () -> Unit)? = null,
 ) {
-    Column(Modifier.statusBarsPadding().fillMaxWidth().padding(bottom = 8.dp)) {
+    Column(
+        Modifier
+            .statusBarsPadding()
+            .fillMaxWidth()
+            .padding(bottom = 8.dp)
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack, enabled = backEnabled) {
-                Icon(Icons.Outlined.ArrowBack, contentDescription = "Back", tint = TextPrimary)
+            IconButton(
+                onClick = onBack,
+                enabled = backEnabled
+            ) {
+                Icon(
+                    Icons.Outlined.ArrowBack,
+                    contentDescription = "Back",
+                    tint = TextPrimary
+                )
             }
+
             Text(
                 title,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = TextPrimary,
-                modifier = Modifier.padding(start = 4.dp),
+                modifier = Modifier.padding(start = 4.dp)
             )
+
+            Spacer(Modifier.weight(1f))
+
+            trailingAction?.invoke()
         }
+
         if (step != null) {
-            val progress by animateFloatAsState((step / totalSteps.toFloat()).coerceIn(0f, 1f), label = "stepProgress")
+            val progress by animateFloatAsState(
+                (step / totalSteps.toFloat()).coerceIn(0f, 1f),
+                label = "stepProgress"
+            )
+
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -88,6 +122,7 @@ internal fun FlowTopBar(
                             .background(flowPrimaryBrush()),
                     )
                 }
+
                 Text(
                     "$step / $totalSteps",
                     fontSize = 13.sp,
@@ -119,14 +154,34 @@ internal fun StepHeader(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Box(
-            modifier = Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(iconBackground),
+            modifier = Modifier
+                .size(56.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(iconBackground),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(28.dp))
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(28.dp)
+            )
         }
+
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-            Text(subtitle, fontSize = 15.sp, lineHeight = 21.sp, color = TextSecondary)
+            Text(
+                title,
+                fontSize = 24.sp,
+                lineHeight = 30.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextPrimary
+            )
+            Text(
+                subtitle,
+                fontSize = 15.sp,
+                lineHeight = 21.sp,
+                color = TextSecondary
+            )
         }
     }
 }
@@ -163,10 +218,19 @@ internal fun FlowActionBar(
     backEnabled: Boolean = true,
 ) {
     RegistrationBottomBar {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             if (onBack != null) {
-                FlowSecondaryButton("Back", onBack, backEnabled, Modifier.weight(0.8f))
+                FlowSecondaryButton(
+                    "Back",
+                    onBack,
+                    backEnabled,
+                    Modifier.weight(0.8f)
+                )
             }
+
             FlowPrimaryButton(
                 label = primaryLabel,
                 icon = primaryIcon,
@@ -189,25 +253,63 @@ internal fun FlowPrimaryButton(
     enabled: Boolean = true,
     loading: Boolean = false,
     iconBeforeLabel: Boolean = false,
+    height: Dp = 56.dp,
+    textSize: TextUnit = 17.sp,
+    iconSize: Dp = 20.dp,
 ) {
     val shape = RoundedCornerShape(16.dp)
+
     Box(
         modifier = modifier
-            .height(56.dp)
+            .height(height)
             .clip(shape)
-            .background(if (enabled) flowPrimaryBrush() else SolidColor(OrangePrimary.copy(alpha = 0.38f)))
-            .clickable(enabled = enabled && !loading, role = Role.Button, onClick = onClick),
+            .background(
+                if (enabled) {
+                    flowPrimaryBrush()
+                } else {
+                    SolidColor(OrangePrimary.copy(alpha = 0.38f))
+                }
+            )
+            .clickable(
+                enabled = enabled && !loading,
+                role = Role.Button,
+                onClick = onClick
+            ),
         contentAlignment = Alignment.Center,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
             if (loading) {
-                CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                CircularProgressIndicator(
+                    Modifier.size(18.dp),
+                    color = Color.White,
+                    strokeWidth = 2.dp
+                )
             } else if (icon != null && iconBeforeLabel) {
-                Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(iconSize)
+                )
             }
-            Text(label, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+
+            Text(
+                label,
+                fontSize = textSize,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White
+            )
+
             if (!loading && icon != null && !iconBeforeLabel) {
-                Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(iconSize)
+                )
             }
         }
     }
@@ -225,16 +327,28 @@ internal fun FlowSecondaryButton(
             .height(56.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(FlowSecondaryBg)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+            .clickable(
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick
+            ),
         contentAlignment = Alignment.Center,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             Icon(
-                Icons.Outlined.ArrowBack, contentDescription = null,
-                tint = if (enabled) TextPrimary else TextSecondary, modifier = Modifier.size(20.dp),
+                Icons.Outlined.ArrowBack,
+                contentDescription = null,
+                tint = if (enabled) TextPrimary else TextSecondary,
+                modifier = Modifier.size(20.dp),
             )
+
             Text(
-                label, fontSize = 16.sp, fontWeight = FontWeight.Medium,
+                label,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
                 color = if (enabled) TextPrimary else TextSecondary,
             )
         }

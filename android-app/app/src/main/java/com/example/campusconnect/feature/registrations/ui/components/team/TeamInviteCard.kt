@@ -24,6 +24,11 @@ import com.example.campusconnect.feature.registrations.ui.components.TextPrimary
 import com.example.campusconnect.feature.registrations.ui.components.TextSecondary
 import com.example.campusconnect.feature.registrations.model.TeamInvite
 import kotlin.math.abs
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Schedule
 
 /** Invite card: team, "invited you", time, member avatar stack, and Decline / Accept. */
 @Composable
@@ -32,6 +37,8 @@ internal fun TeamInviteCard(
     pending: Boolean,
     onResponse: (accept: Boolean) -> Unit,
 ) {
+    val hasSize = invite.maxMembers > 0
+    val hasMembers = invite.members.isNotEmpty() || invite.memberNames.isNotEmpty()
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = CardBg,
@@ -40,75 +47,89 @@ internal fun TeamInviteCard(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 AppAvatar(entityId = invite.id, displayName = invite.teamName, size = 52.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(
-                        invite.teamName,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text("Invited you to join their team", fontSize = 13.sp, color = TextSecondary)
-                }
-                if (invite.sentAgo.isNotBlank()) {
-                    Text(invite.sentAgo, fontSize = 12.sp, color = TextSecondary, maxLines = 1)
+                    Text(invite.teamName, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(if (invite.inviterName.isNotBlank()) "Invited by ${invite.inviterName}" else "Invited you to join their team", fontSize = 13.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                MemberAvatarStack(invite.memberNames)
-                Spacer(Modifier.weight(1f))
-                Text("${invite.memberCount}/${invite.maxMembers} members", fontSize = 13.sp, color = TextSecondary)
-                Spacer(Modifier.weight(1f))
+            if (hasSize || hasMembers || invite.sentAgo.isNotBlank()) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (hasMembers) MemberAvatarStack(invite.members, invite.memberNames)
+                    if (hasSize) {
+                        Row(Modifier.clip(CircleShape).background(Color(0xFFF4F1EF)).padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.Groups, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text("${invite.memberCount}/${invite.maxMembers} members", fontSize = 12.sp, color = TextSecondary)
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (invite.sentAgo.isNotBlank()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.Schedule, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(invite.sentAgo, fontSize = 12.sp, color = TextSecondary, maxLines = 1)
+                        }
+                    }
+                }
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(
-                    onClick = { onResponse(false) },
-                    enabled = !pending,
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, Color(0xFFB8BCC4)),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary),
-                    modifier = Modifier.weight(1f).height(46.dp),
-                ) { Text("Decline", fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
-
-                Button(
-                    onClick = { onResponse(true) },
-                    enabled = !pending,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary, contentColor = Color.White),
-                    modifier = Modifier.weight(1f).height(46.dp),
-                ) {
-                    if (pending) {
-                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
-                    } else {
-                        Text("Accept", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    }
+                OutlinedButton(onClick = { onResponse(false) }, enabled = !pending, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, Color(0xFFB8BCC4)), colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary), modifier = Modifier.weight(1f).height(46.dp)) {
+                    Text("Decline", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Button(onClick = { onResponse(true) }, enabled = !pending, shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = OrangePrimary, contentColor = Color.White), modifier = Modifier.weight(1f).height(46.dp)) {
+                    if (pending) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
+                    else Text("Accept", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
     }
 }
 
-/** Up to three overlapping circular avatars. Draws nothing when names are unknown. */
+/** Up to three overlapping member profile pictures. */
 @Composable
-private fun MemberAvatarStack(names: List<String>, size: Dp = 32.dp, overlap: Dp = 10.dp) {
-    val shown = names.take(3)
-    if (shown.isEmpty()) return
-
+private fun MemberAvatarStack(
+    members: List<com.example.campusconnect.feature.registrations.model.TeamMember>,
+    fallbackNames: List<String>,
+    size: Dp = 32.dp,
+    overlap: Dp = 10.dp,
+) {
     val step = size - overlap
-    Box(Modifier.width(size + step * (shown.size - 1)).height(size)) {
-        shown.forEachIndexed { index, name ->
-            Box(
-                Modifier
-                    .offset(x = step * index)
-                    .size(size)
-                    .border(2.dp, Color.White, CircleShape)
-            ) {
-                AppAvatar(entityId = abs(name.hashCode()), displayName = name, size = size)
+    if (members.isNotEmpty()) {
+        val shown = members.take(3)
+        Box(Modifier.width(size + step * (shown.size - 1)).height(size)) {
+            shown.forEachIndexed { index, member ->
+                Box(
+                    Modifier
+                        .offset(x = step * index)
+                        .size(size)
+                        .border(2.dp, Color.White, CircleShape)
+                ) {
+                    AppAvatar(
+                        entityId = member.userId,
+                        displayName = member.name,
+                        imageUrl = member.avatarUrl,
+                        size = size,
+                    )
+                }
+            }
+        }
+    } else {
+        val shown = fallbackNames.take(3)
+        if (shown.isEmpty()) return
+        Box(Modifier.width(size + step * (shown.size - 1)).height(size)) {
+            shown.forEachIndexed { index, name ->
+                Box(
+                    Modifier
+                        .offset(x = step * index)
+                        .size(size)
+                        .border(2.dp, Color.White, CircleShape)
+                ) {
+                    AppAvatar(entityId = kotlin.math.abs(name.hashCode()), displayName = name, size = size)
+                }
             }
         }
     }

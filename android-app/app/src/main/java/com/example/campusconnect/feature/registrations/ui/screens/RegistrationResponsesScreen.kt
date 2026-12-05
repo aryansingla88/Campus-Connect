@@ -1,5 +1,6 @@
 package com.example.campusconnect.feature.registrations.ui.screens
 import com.example.campusconnect.feature.registrations.ui.components.*
+import com.example.campusconnect.core.ui.LegacyRefreshOverlay
 import com.example.campusconnect.feature.registrations.ui.components.responses.*
 
 import androidx.compose.animation.AnimatedVisibility
@@ -22,6 +23,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import androidx.compose.material.ExperimentalMaterialApi
+import androidx.compose.material.pullrefresh.pullRefresh
+import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.runtime.*
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -59,6 +63,7 @@ import com.example.campusconnect.feature.registrations.viewmodel.RegistrationDet
 import com.example.campusconnect.feature.registrations.viewmodel.RegistrationExportState
 import com.example.campusconnect.feature.registrations.viewmodel.RegistrationResponsesViewModel
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterialApi::class)
 @Composable
 fun RegistrationResponsesScreen(
     eventId: Int,
@@ -143,7 +148,7 @@ fun RegistrationResponsesScreen(
                 isPublished = isPublished,
                 onBack = onBack,
                 action = {
-                    IconButton(onClick = onRefresh) {
+                    IconButton(onClick = { viewModel.loadRegistrations(eventId, force = true); onRefresh() }) {
                         Icon(
                             Icons.Outlined.Refresh,
                             contentDescription = "Refresh registrations",
@@ -186,11 +191,21 @@ fun RegistrationResponsesScreen(
             }
         },
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+        val pullRefreshState = rememberPullRefreshState(
+            refreshing = listState.loading && listState.eventId == eventId,
+            onRefresh = { viewModel.loadRegistrations(eventId, force = true); onRefresh() },
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .pullRefresh(pullRefreshState)
         ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
             item {
                 Text(
                     "Registration Responses",
@@ -322,6 +337,10 @@ fun RegistrationResponsesScreen(
                     }
                 }
             }
+            }
+            LegacyRefreshOverlay(
+                visible = listState.loading && listState.eventId == eventId && listState.loaded
+            )
         }
     }
 }

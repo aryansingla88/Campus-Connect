@@ -149,6 +149,8 @@ internal fun TeamCard(
     requested: Boolean,
     pending: Boolean,
     onRequest: () -> Unit,
+    onCancelRequested: () -> Unit = {},
+    cancellingRequest: Boolean = false,
     isCurrentTeam: Boolean = false,
     canRequest: Boolean = true,
     currentTeamSubtitle: String? = null,
@@ -202,9 +204,9 @@ internal fun TeamCard(
                     }
                 }
             } else {
-                val enabled = canRequest && !requested && !pending && !team.isFull
+                val enabled = if (requested) !cancellingRequest else canRequest && !pending && !team.isFull
                 OutlinedButton(
-                    onClick = onRequest,
+                    onClick = if (requested) onCancelRequested else onRequest,
                     enabled = enabled,
                     shape = RoundedCornerShape(8.dp),
                     border = BorderStroke(1.dp, if (enabled || pending) OrangePrimary else Color(0xFFD0D3D9)),
@@ -212,7 +214,7 @@ internal fun TeamCard(
                     contentPadding = PaddingValues(horizontal = 12.dp),
                     modifier = Modifier.height(36.dp),
                 ) {
-                    if (pending) {
+                    if (pending || cancellingRequest) {
                         CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = OrangePrimary)
                     } else {
                         Text(

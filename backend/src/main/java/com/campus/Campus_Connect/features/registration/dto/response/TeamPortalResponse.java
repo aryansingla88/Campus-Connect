@@ -18,6 +18,7 @@ public class TeamPortalResponse {
     Integer maxMembers;
     String status;
     Boolean currentUserIsLeader;
+    Boolean registrationOpen;
     List<TeamRequestResponse> pendingJoinRequests;
     List<String> memberNames;
     List<TeamMemberResponse> members;

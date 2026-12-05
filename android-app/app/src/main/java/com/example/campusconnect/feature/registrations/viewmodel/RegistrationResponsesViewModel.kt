@@ -108,7 +108,11 @@ class RegistrationResponsesViewModel(
     }
 
     /** Loads the signed-in participant's own submitted solo response without organizer list access. */
-    fun loadOwnSoloRegistration(eventId: Int, registrationId: Int) {
+    fun loadOwnSoloRegistration(
+        eventId: Int,
+        registrationId: Int,
+        status: RegistrationResponseStatus = RegistrationResponseStatus.CONFIRMED,
+    ) {
         val requestEventGeneration = ++eventGeneration
         listRequestGeneration++
         _listState.value = RegistrationListUiState(
@@ -121,7 +125,7 @@ class RegistrationResponsesViewModel(
                     name = "Your registration",
                     email = null,
                     type = RegistrationResponseType.INDIVIDUAL,
-                    status = RegistrationResponseStatus.CONFIRMED,
+                    status = status,
                     submittedAt = null,
                 )
             ),
@@ -144,7 +148,11 @@ class RegistrationResponsesViewModel(
     }
 
     /** Loads the signed-in participant's own submitted team response, with server-side membership enforcement. */
-    fun loadOwnTeamRegistration(eventId: Int, registrationId: Int) {
+    fun loadOwnTeamRegistration(
+        eventId: Int,
+        registrationId: Int,
+        status: RegistrationResponseStatus = RegistrationResponseStatus.CONFIRMED,
+    ) {
         val requestEventGeneration = ++eventGeneration
         listRequestGeneration++
         _listState.value = RegistrationListUiState(
@@ -157,7 +165,7 @@ class RegistrationResponsesViewModel(
                     name = "Your team",
                     email = null,
                     type = RegistrationResponseType.TEAM,
-                    status = RegistrationResponseStatus.CONFIRMED,
+                    status = status,
                     submittedAt = null,
                 )
             ),

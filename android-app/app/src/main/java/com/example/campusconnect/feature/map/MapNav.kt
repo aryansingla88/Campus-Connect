@@ -93,6 +93,9 @@ fun NavGraphBuilder.mapNav(
             onRegisteredTeamPortalClick = { eventId ->
                 navController.navigate("registered_team_portal/$eventId")
             },
+            onCheckRegistrationClick = { eventId ->
+                navController.navigate("registered_team_portal/$eventId")
+            },
         )
     }
 }
