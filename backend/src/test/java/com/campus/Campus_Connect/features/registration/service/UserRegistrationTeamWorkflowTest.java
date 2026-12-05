@@ -117,7 +117,7 @@ class UserRegistrationTeamWorkflowTest {
         body.setTeamId(TEAM_ID);
         when(registrationRepository.findByIdForUpdate(REGISTRATION_ID)).thenReturn(Optional.of(registration));
         when(teamRepository.findById(TEAM_ID)).thenReturn(Optional.of(team));
-        when(teamRequestRepository.findByRegistration_IdAndStatus(REGISTRATION_ID, TeamRequestStatus.PENDING))
+        when(teamRequestRepository.findByRegistration_IdAndTeam_IdAndStatus(REGISTRATION_ID, TEAM_ID, TeamRequestStatus.PENDING))
                 .thenReturn(Optional.empty());
 
         ApiResponse<TeamRequestResponse> response = service.createTeamJoinRequest(REGISTRATION_ID, body);
@@ -139,7 +139,7 @@ class UserRegistrationTeamWorkflowTest {
         TeamRequest existing = request(TeamRequestInitiator.PARTICIPANT, TeamRequestStatus.PENDING, team, registration);
         when(registrationRepository.findByIdForUpdate(REGISTRATION_ID)).thenReturn(Optional.of(registration));
         when(teamRepository.findById(TEAM_ID)).thenReturn(Optional.of(team));
-        when(teamRequestRepository.findByRegistration_IdAndStatus(REGISTRATION_ID, TeamRequestStatus.PENDING))
+        when(teamRequestRepository.findByRegistration_IdAndTeam_IdAndStatus(REGISTRATION_ID, TEAM_ID, TeamRequestStatus.PENDING))
                 .thenReturn(Optional.of(existing));
 
         ApiResponse<TeamRequestResponse> response = service.createTeamJoinRequest(REGISTRATION_ID, body);
@@ -150,13 +150,39 @@ class UserRegistrationTeamWorkflowTest {
     }
 
     @Test
+    void participantCanHavePendingJoinRequestsWithDifferentTeams() {
+        authenticate(participant);
+        EventTeam anotherTeam = EventTeam.builder().id(8).event(event).leader(leader)
+                .teamName("Another Team").build();
+        TeamRequest requestToAnotherTeam = request(
+                TeamRequestInitiator.PARTICIPANT, TeamRequestStatus.PENDING, anotherTeam, registration);
+
+        CreateTeamJoinRequest body = new CreateTeamJoinRequest();
+        body.setTeamId(TEAM_ID);
+
+        when(registrationRepository.findByIdForUpdate(REGISTRATION_ID)).thenReturn(Optional.of(registration));
+        when(teamRepository.findById(TEAM_ID)).thenReturn(Optional.of(team));
+        when(teamRequestRepository.findByRegistration_IdAndTeam_IdAndStatus(
+                REGISTRATION_ID, TEAM_ID, TeamRequestStatus.PENDING)).thenReturn(Optional.empty());
+
+        ApiResponse<TeamRequestResponse> response = service.createTeamJoinRequest(REGISTRATION_ID, body);
+
+        assertTrue(response.isSuccess());
+        verify(teamRequestRepository).save(argThat(saved ->
+                saved.getRegistration().getId().equals(REGISTRATION_ID)
+                        && saved.getTeam().getId().equals(TEAM_ID)
+                        && saved.getStatus() == TeamRequestStatus.PENDING));
+        assertEquals(8, requestToAnotherTeam.getTeam().getId());
+    }
+
+    @Test
     void joinRequestCannotBeCreatedForFullTeam() {
         authenticate(participant);
         CreateTeamJoinRequest body = new CreateTeamJoinRequest();
         body.setTeamId(TEAM_ID);
         when(registrationRepository.findByIdForUpdate(REGISTRATION_ID)).thenReturn(Optional.of(registration));
         when(teamRepository.findById(TEAM_ID)).thenReturn(Optional.of(team));
-        when(teamRequestRepository.findByRegistration_IdAndStatus(REGISTRATION_ID, TeamRequestStatus.PENDING))
+        when(teamRequestRepository.findByRegistration_IdAndTeam_IdAndStatus(REGISTRATION_ID, TEAM_ID, TeamRequestStatus.PENDING))
                 .thenReturn(Optional.empty());
         when(registrationRepository.countByEventIdAndTeamIdAndStatusIn(EVENT_ID, TEAM_ID,
                 List.of(RegistrationStatus.PENDING, RegistrationStatus.WAITLISTED, RegistrationStatus.CONFIRMED))).thenReturn(3L);
@@ -199,7 +225,7 @@ class UserRegistrationTeamWorkflowTest {
 
         authenticate(leader);
         when(registrationRepository.findByIdForUpdate(REGISTRATION_ID)).thenReturn(Optional.of(registration));
-        when(teamRequestRepository.findByRegistration_IdAndStatus(REGISTRATION_ID, TeamRequestStatus.PENDING))
+        when(teamRequestRepository.findByRegistration_IdAndTeam_IdAndStatus(REGISTRATION_ID, TEAM_ID, TeamRequestStatus.PENDING))
                 .thenReturn(Optional.empty());
         ApiResponse<TeamRequestResponse> allowed = service.createTeamInvitation(TEAM_ID, body);
         assertTrue(allowed.isSuccess());
@@ -217,13 +243,13 @@ class UserRegistrationTeamWorkflowTest {
         when(registrationRepository.countByEventIdAndTeamIdAndStatusIn(EVENT_ID, TEAM_ID,
                 List.of(RegistrationStatus.PENDING, RegistrationStatus.WAITLISTED, RegistrationStatus.CONFIRMED))).thenReturn(1L);
         when(registrationRepository.findByIdForUpdate(REGISTRATION_ID)).thenReturn(Optional.of(registration));
-        when(teamRequestRepository.findByRegistration_IdAndStatus(REGISTRATION_ID, TeamRequestStatus.PENDING))
+        when(teamRequestRepository.findByRegistration_IdAndTeam_IdAndStatus(REGISTRATION_ID, TEAM_ID, TeamRequestStatus.PENDING))
                 .thenReturn(Optional.of(existing));
 
         ApiResponse<TeamRequestResponse> response = service.createTeamInvitation(TEAM_ID, body);
 
         assertFalse(response.isSuccess());
-        assertEquals("A conflicting team request or invitation is already pending.", response.getMessage());
+        assertEquals("This participant has already requested to join your team.", response.getMessage());
         verify(teamRequestRepository, never()).save(any());
     }
 
@@ -268,11 +294,12 @@ class UserRegistrationTeamWorkflowTest {
         assertTrue(accepted.isSuccess());
         assertSame(team, registration.getTeam());
         assertEquals(TeamRequestStatus.ACCEPTED, request.getStatus());
-        InOrder locks = inOrder(teamRepository, teamRequestRepository, registrationRepository);
+        InOrder locks = inOrder(teamRepository, registrationRepository, teamRequestRepository);
         locks.verify(teamRepository).findByIdForUpdate(TEAM_ID);
-        locks.verify(teamRequestRepository).findByIdForUpdate(31);
         locks.verify(registrationRepository).findByIdForUpdate(REGISTRATION_ID);
+        locks.verify(teamRequestRepository).findByIdForUpdate(31);
         verify(registrationRepository).save(registration);
+        verify(teamRequestRepository).deleteOtherRequestsForRegistration(REGISTRATION_ID, request.getId());
     }
 
     @Test

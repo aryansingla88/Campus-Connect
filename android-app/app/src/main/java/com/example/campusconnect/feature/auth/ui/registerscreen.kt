@@ -857,83 +857,25 @@ fun DropdownField(
 }
 @Composable
 fun DobField(
-
     value: String,
-
     onDateSelected: (String) -> Unit,
     enabled: Boolean = true
 ) {
-
     val context = LocalContext.current
-
     val calendar = Calendar.getInstance()
 
-    val year = calendar.get(Calendar.YEAR)
-
-    val month = calendar.get(Calendar.MONTH)
-
-    val day = calendar.get(Calendar.DAY_OF_MONTH)
-    /*
-    Syntax:
-
-    Box {
-
-    OutlinedTextField(...)
-    }
-
-    means:
-
-    “Place/render the OutlinedTextField INSIDE the Box container.”
-     */
-    Box(
-
-        modifier = Modifier
-            .fillMaxWidth()
-
-            .clickable(enabled = enabled) {
-
-                DatePickerDialog(
-
-                    context,
-
-                    { _, selectedYear,
-                      selectedMonth,
-                      selectedDay ->
-
-                        val date =
-
-                            "$selectedDay/" +
-                                    "${selectedMonth + 1}/" +
-                                    "$selectedYear"
-
-                        onDateSelected(date)
-                    },
-
-                    year,
-                    month,
-                    day
-
-                ).show()
-            }
-    ) {
-
+    Box(modifier = Modifier.fillMaxWidth()) {
         OutlinedTextField(
-
             value = value,
-
             onValueChange = {},
-
             readOnly = true,
-
             enabled = enabled,
-
             placeholder = {
                 Text(
                     "Select DOB",
                     color = if (enabled) Color.Gray else Color(0xFFAAB1BA)
                 )
             },
-
             leadingIcon = {
                 Icon(
                     imageVector = Icons.Default.CalendarMonth,
@@ -941,13 +883,31 @@ fun DobField(
                     tint = if (enabled) Color.Gray else Color(0xFFADB4BD)
                 )
             },
-
             shape = registerFieldShape,
-
             colors = registerFieldColors(),
-
-            modifier = Modifier
-                .fillMaxWidth()
+            modifier = Modifier.fillMaxWidth()
         )
+
+        if (enabled) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .clickable {
+                        DatePickerDialog(
+                            context,
+                            { _, selectedYear, selectedMonth, selectedDay ->
+                                onDateSelected(
+                                    "$selectedDay/${selectedMonth + 1}/$selectedYear"
+                                )
+                            },
+                            calendar.get(Calendar.YEAR),
+                            calendar.get(Calendar.MONTH),
+                            calendar.get(Calendar.DAY_OF_MONTH)
+                        ).apply {
+                            datePicker.maxDate = System.currentTimeMillis()
+                        }.show()
+                    }
+            )
+        }
     }
 }

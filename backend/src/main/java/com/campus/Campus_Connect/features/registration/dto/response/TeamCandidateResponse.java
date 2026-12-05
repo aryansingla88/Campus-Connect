@@ -9,4 +9,9 @@ public class TeamCandidateResponse {
     Integer registrationId;
     Integer userId;
     String displayName;
+    String avatarUrl;
+    Integer courseId;
+    String courseName;
+    Integer admissionYear;
+    String academicStatus;
 }

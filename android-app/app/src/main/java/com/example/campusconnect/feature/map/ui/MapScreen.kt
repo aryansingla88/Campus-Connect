@@ -96,6 +96,7 @@ fun MapScreen(
     onPosterClick: () -> Unit = {},
     onInAppRegistrationClick: (Int) -> Unit = {},
     onRegisteredTeamPortalClick: (Int) -> Unit = onInAppRegistrationClick,
+    onCheckRegistrationClick: (Int) -> Unit = {},
     showRegistrationClosed: Boolean = false,
     onDismissRegistrationClosed: () -> Unit = {},
     isFeatureActive: Boolean = true,
@@ -755,6 +756,9 @@ fun MapScreen(
                     viewModel.clearSelection()
                     selectedSidePanel = SidePanel.CHAT
                 },
+                onCheckRegistrationClick = {
+                    onCheckRegistrationClick(selectedEventInfo.id)
+                },
                 onRegisterClick = {
                     when (selectedEventInfo.registrationType?.trim()?.uppercase()) {
                         "THROUGH_LINK" -> {
@@ -767,11 +771,7 @@ fun MapScreen(
                         }
                         "THROUGH_APP" -> {
                             val eventId = selectedEventInfo.id
-                            if (selectedEventInfo.registrationStatus.equals("CONFIRMED", ignoreCase = true)) {
-                                onRegisteredTeamPortalClick(eventId)
-                            } else {
-                                onInAppRegistrationClick(eventId)
-                            }
+                            onInAppRegistrationClick(eventId)
                         }
                     }
                 }

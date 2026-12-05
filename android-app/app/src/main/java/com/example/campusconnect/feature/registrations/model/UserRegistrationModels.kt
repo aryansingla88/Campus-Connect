@@ -86,6 +86,8 @@ data class TeamInvite(
     val memberNames: List<String> = emptyList(),
     /** Team identifier used to continue registration after an invitation is accepted. */
     val teamId: Int = id,
+    val inviterName: String = invitedBy,
+    val members: List<TeamMember> = emptyList(),
 )
 
 data class TeamPortalData(
@@ -96,8 +98,29 @@ data class TeamPortalData(
     val pendingJoinRequests: List<TeamJoinRequest> = emptyList(),
     val inviteCandidates: List<TeamInviteCandidate> = emptyList(),
     val pendingTeamRequestIds: Set<Int> = emptySet(),
+    val pendingTeamRequestIdByTeam: Map<Int, Int> = emptyMap(),
     val canRequestToJoin: Boolean = true,
+    val registrationOpen: Boolean = true,
 )
 
-data class TeamJoinRequest(val requestId: Int, val registrationId: Int, val participantName: String)
-data class TeamInviteCandidate(val registrationId: Int, val userId: Int, val displayName: String)
+data class TeamJoinRequest(
+    val requestId: Int,
+    val registrationId: Int,
+    val participantName: String,
+    val userId: Int? = null,
+    val avatarUrl: String? = null,
+    val courseId: Int? = null,
+    val courseName: String? = null,
+    val admissionYear: Int? = null,
+    val academicStatus: String? = null,
+)
+data class TeamInviteCandidate(
+    val registrationId: Int,
+    val userId: Int,
+    val displayName: String,
+    val avatarUrl: String?,
+    val courseId: Int? = null,
+    val courseName: String? = null,
+    val admissionYear: Int? = null,
+    val academicStatus: String? = null,
+)

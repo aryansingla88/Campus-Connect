@@ -101,6 +101,7 @@ fun EventMarkerDialog(
     onNavigateClick: () -> Unit = {},
     onDiscussionClick: () -> Unit = {},
     onRegisterClick: () -> Unit = {},
+    onCheckRegistrationClick: () -> Unit = {},
     onNotifyClick: () -> Unit = {},
     endTime: String? = null,
     description: String? = null,
@@ -172,6 +173,7 @@ fun EventMarkerDialog(
             navigateEnabled = navigateEnabled,
             onDiscussionClick = onDiscussionClick,
             onRegisterClick = closeSheetThenRegister,
+            onCheckRegistrationClick = onCheckRegistrationClick,
             onNotifyClick = onNotifyClick,
             onNearbyEventClick = onNearbyEventClick
         )
@@ -258,6 +260,7 @@ private fun EventQuickPreviewContent(
     navigateEnabled: Boolean = true,
     onDiscussionClick: () -> Unit,
     onRegisterClick: () -> Unit,
+    onCheckRegistrationClick: () -> Unit,
     onNotifyClick: () -> Unit,
     onNearbyEventClick: (MapEventInfo) -> Unit
 ) {
@@ -421,7 +424,9 @@ private fun EventQuickPreviewContent(
                 onClick = onRegisterClick,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 10.dp)
+                    .padding(top = 10.dp),
+                showCheck = registrationType == "THROUGH_APP",
+                onCheckClick = onCheckRegistrationClick,
             )
 
 

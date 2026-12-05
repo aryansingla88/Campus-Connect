@@ -57,6 +57,15 @@ data class TeamRequestDto(
     val initiatedBy: String?,
     val status: String?,
     val createdAt: String?,
+    val participantAvatarUrl: String? = null,
+    val courseId: Int? = null,
+    val courseName: String? = null,
+    val admissionYear: Int? = null,
+    val academicStatus: String? = null,
+    val inviterName: String? = null,
+    val memberCount: Int? = null,
+    val maxMembers: Int? = null,
+    val members: List<TeamMemberDto>? = null,
 )
 
 data class TeamIdRequest(val teamId: Int)
@@ -78,6 +87,11 @@ data class TeamCandidateDto(
     val registrationId: Int?,
     val userId: Int?,
     val displayName: String?,
+    val avatarUrl: String?,
+    val courseId: Int? = null,
+    val courseName: String? = null,
+    val admissionYear: Int? = null,
+    val academicStatus: String? = null,
 )
 
 data class TeamMemberDto(
@@ -102,6 +116,7 @@ data class TeamPortalResponseDto(
     val maxMembers: Int?,
     val status: String?,
     val currentUserIsLeader: Boolean?,
+    val registrationOpen: Boolean?,
     val pendingJoinRequests: List<TeamRequestDto>?,
     val memberNames: List<String>?,
     val members: List<TeamMemberDto>?,

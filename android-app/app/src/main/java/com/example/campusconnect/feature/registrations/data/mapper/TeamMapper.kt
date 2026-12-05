@@ -9,6 +9,12 @@ import com.example.campusconnect.feature.registrations.model.TeamInvite
 import com.example.campusconnect.feature.registrations.model.TeamInviteCandidate
 import com.example.campusconnect.feature.registrations.model.TeamJoinRequest
 import com.example.campusconnect.feature.registrations.model.TeamSummary
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 fun TeamRequestDto.toInviteOrNull(): TeamInvite? {
     val requestId = requestId ?: return null
@@ -17,10 +23,33 @@ fun TeamRequestDto.toInviteOrNull(): TeamInvite? {
         id = requestId,
         teamId = teamId,
         teamName = teamName.orEmpty(),
-        invitedBy = "Team leader",
-        memberCount = 0,
-        maxMembers = 0,
-        sentAgo = createdAt.orEmpty(),
+        invitedBy = inviterName.orEmpty().ifBlank { "Team leader" },
+        memberCount = memberCount ?: members?.size ?: 0,
+        maxMembers = maxMembers ?: 0,
+        sentAgo = formatInviteTimestamp(createdAt),
+        memberNames = members.orEmpty().map { it.name.orEmpty() },
+        members = members.orEmpty().mapNotNull { it.toTeamMemberOrNull() },
+    )
+}
+
+
+private fun formatInviteTimestamp(value: String?): String {
+    val raw = value?.trim().orEmpty()
+    if (raw.isBlank()) return ""
+
+    val timestamp = runCatching {
+        OffsetDateTime.parse(raw, DateTimeFormatter.ISO_DATE_TIME).toLocalDateTime()
+    }.getOrNull()
+        ?: runCatching {
+            LocalDateTime.parse(raw, DateTimeFormatter.ISO_DATE_TIME)
+        }.getOrNull()
+        ?: runCatching {
+            Instant.parse(raw).atZone(ZoneId.systemDefault()).toLocalDateTime()
+        }.getOrNull()
+        ?: return raw
+
+    return timestamp.format(
+        DateTimeFormatter.ofPattern("d MMM, h:mm a", Locale.ENGLISH)
     )
 }
 
@@ -32,6 +61,15 @@ fun List<TeamRequestDto>.pendingJoinTeamIds(): Set<Int> =
     filter { it.initiatedBy.equals("PARTICIPANT", ignoreCase = true) && it.status.equals("PENDING", ignoreCase = true) }
         .mapNotNull { it.teamId }
         .toSet()
+
+fun List<TeamRequestDto>.pendingJoinRequestIdByTeam(): Map<Int, Int> =
+    filter { it.initiatedBy.equals("PARTICIPANT", ignoreCase = true) && it.status.equals("PENDING", ignoreCase = true) }
+        .mapNotNull { request ->
+            val teamId = request.teamId
+            val requestId = request.requestId
+            if (teamId != null && requestId != null) teamId to requestId else null
+        }
+        .toMap()
 
 fun TeamPortalResponseDto.toTeamSummary(fallbackTeamId: Int): TeamSummary = TeamSummary(
     id = teamId ?: fallbackTeamId,
@@ -65,13 +103,26 @@ private fun TeamMemberDto.toTeamMemberOrNull(): com.example.campusconnect.featur
 fun TeamRequestDto.toTeamJoinRequestOrNull(): TeamJoinRequest? {
     val requestId = requestId ?: return null
     val registrationId = registrationId ?: return null
-    return TeamJoinRequest(requestId, registrationId, participantName.orEmpty())
+    return TeamJoinRequest(
+        requestId = requestId,
+        registrationId = registrationId,
+        participantName = participantName.orEmpty(),
+        userId = participantId,
+        avatarUrl = participantAvatarUrl,
+        courseId = courseId,
+        courseName = courseName,
+        admissionYear = admissionYear,
+        academicStatus = academicStatus,
+    )
 }
 
 fun TeamCandidateDto.toTeamInviteCandidateOrNull(): TeamInviteCandidate? {
     val registrationId = registrationId ?: return null
     val userId = userId ?: return null
-    return TeamInviteCandidate(registrationId, userId, displayName.orEmpty())
+    return TeamInviteCandidate(
+        registrationId, userId, displayName.orEmpty(), avatarUrl,
+        courseId, courseName, admissionYear, academicStatus
+    )
 }
 
 fun AvailableTeamDto.toTeamSummaryOrNull(): TeamSummary? {
