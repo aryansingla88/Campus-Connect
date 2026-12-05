@@ -30,7 +30,7 @@ data class MarkerClusterData(
     override val subLabel: String = ""
 }
 
-/** Clusters only same-type POI or event markers that nearly overlap on screen. */
+/** Clusters same-type map markers that nearly overlap on screen. */
 fun clusterMapMarkers(
     markers: List<MapMarker>,
     bounds: ImageBounds,
@@ -38,7 +38,7 @@ fun clusterMapMarkers(
     overlapRadiusPx: Float
 ): List<MapMarkerItem> {
     val eligible = markers.filter { marker ->
-        (marker.type == MarkerType.POI || marker.type == MarkerType.EVENT) &&
+        (marker.type == MarkerType.POI || marker.type == MarkerType.EVENT || marker.type == MarkerType.USER) &&
                 scale >= MarkerStyleConfig.getMinZoomForMarker(marker.type, markerPriority(marker))
     }
     if (eligible.size < 2) return markers

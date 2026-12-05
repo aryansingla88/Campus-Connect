@@ -3,6 +3,7 @@ package com.example.campusconnect.feature.map.ui.components.events
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -58,6 +59,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -107,7 +111,6 @@ fun EventMarkerDialog(
     endTime: String? = null,
     description: String? = null,
     registrationsCount: Int? = null,
-    onViewAllHostsClick: () -> Unit = {},
     onHostProfileClick: (Int) -> Unit = {},
     nearbyEvents: List<MapEventInfo> = emptyList(),
     onNearbyEventClick: (MapEventInfo) -> Unit = {}
@@ -165,7 +168,6 @@ fun EventMarkerDialog(
             description = description,
             registrationsCount = registrationsCount,
             eventType = event.categories.firstOrNull()?.name,
-            onViewAllHostsClick = onViewAllHostsClick,
             onHostProfileClick = onHostProfileClick,
             nearbyEvents = nearbyEvents,
             isExpanded = isExpanded,
@@ -261,7 +263,6 @@ private fun EventQuickPreviewContent(
     description: String?,
     registrationsCount: Int?,
     eventType: String?,
-    onViewAllHostsClick: () -> Unit,
     onHostProfileClick: (Int) -> Unit,
     nearbyEvents: List<MapEventInfo>,
     isExpanded: Boolean,
@@ -487,18 +488,57 @@ private fun EventQuickPreviewContent(
                 // the same amount of space whether the description is one
                 // line or ten — short text just leaves blank space below
                 // it, long text scrolls within this same fixed area.
-                Text(
-                    text = description
-                        ?.takeIf { it.isNotBlank() }
-                        ?: "Event description unavailable",
-                    color = TextMuted,
-                    fontSize = 14.sp,
-                    lineHeight = 21.sp,
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(110.dp)
-                        .verticalScroll(aboutScrollState)
-                )
+                ) {
+                    Text(
+                        text = description
+                            ?.takeIf { it.isNotBlank() }
+                            ?: "Event description unavailable",
+                        color = TextMuted,
+                        fontSize = 14.sp,
+                        lineHeight = 21.sp,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(end = 10.dp)
+                            .verticalScroll(aboutScrollState)
+                    )
+
+                    Canvas(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .width(4.dp)
+                            .fillMaxHeight()
+                            .padding(vertical = 2.dp)
+                    ) {
+                        val radius = CornerRadius(size.width / 2f, size.width / 2f)
+                        drawRoundRect(
+                            color = Color(0xFFF0F0F0),
+                            cornerRadius = radius
+                        )
+                        val maxScroll = aboutScrollState.maxValue.toFloat()
+                        val thumbHeight = if (maxScroll > 0f) {
+                            (size.height * size.height / (size.height + maxScroll))
+                                .coerceAtLeast(18.dp.toPx())
+                                .coerceAtMost(size.height)
+                        } else {
+                            30.dp.toPx().coerceAtMost(size.height)
+                        }
+                        val scrollFraction = if (maxScroll > 0f) {
+                            aboutScrollState.value / maxScroll
+                        } else {
+                            0f
+                        }
+                        drawRoundRect(
+                            color = Color(0xFFC8C8C8),
+                            topLeft = Offset(0f, (size.height - thumbHeight) * scrollFraction),
+                            size = Size(size.width, thumbHeight),
+                            cornerRadius = radius
+                        )
+                    }
+                }
 
 
                 // ----------------------------------------------------
@@ -512,7 +552,6 @@ private fun EventQuickPreviewContent(
                 if (displayHosts.isNotEmpty()) {
                     HostsSection(
                         hosts = displayHosts,
-                        onViewAllClick = onViewAllHostsClick,
                         onHostClick = onHostProfileClick
                     )
                 }
