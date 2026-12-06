@@ -85,7 +85,6 @@ import kotlin.math.roundToInt
 @Composable
 internal fun HostsSection(
     hosts: List<HostInfo>,
-    onViewAllClick: () -> Unit,
     onHostClick: (Int) -> Unit = {}
 ) {
 
@@ -95,26 +94,12 @@ internal fun HostsSection(
         modifier = Modifier.fillMaxWidth()
     ) {
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "Hosts",
-                color = TextDark,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.ExtraBold,
-            )
-
-            Text(
-                text = "View all",
-                color = OrangePrimary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable(onClick = onViewAllClick)
-            )
-        }
+        Text(
+            text = "Hosts",
+            color = TextDark,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.ExtraBold,
+        )
 
         Spacer(
             modifier = Modifier.height(10.dp)

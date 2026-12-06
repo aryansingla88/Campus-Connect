@@ -2,6 +2,7 @@ package com.example.campusconnect.feature.map.ui.components.markers
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -9,7 +10,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.PersonAddAlt
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -18,15 +21,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.campusconnect.core.components.AppAvatar
-import com.example.campusconnect.core.components.AvatarHonorType
 import com.example.campusconnect.feature.map.model.MapUserProfile
 import com.example.campusconnect.feature.profile.model.ConnectionStatus
 import com.example.campusconnect.feature.profile.model.HonorType
@@ -61,7 +65,7 @@ fun UserMarkerDialog(
 
         GrainOverlay(modifier = Modifier.fillMaxSize())
 
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
@@ -71,7 +75,7 @@ fun UserMarkerDialog(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(end = 52.dp)
-                    .offset(y = (-32).dp)
+                    .offset(y = (-40).dp)
             )
 
             Card(
@@ -79,32 +83,46 @@ fun UserMarkerDialog(
                     .fillMaxWidth()
                     .align(Alignment.Center),
                 shape = RoundedCornerShape(28.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFCF7)),
                 elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0.0f to Color(0xFFFFD8A1),
+                                    0.22f to Color(0xFFFFF0D9),
+                                    0.48f to Color(0xFFFFFCF8),
+                                    1.0f to Color.White
+                                )
+                            )
+                        )
                         .padding(horizontal = 18.dp, vertical = 18.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.Top
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        AppAvatar(
-                            entityId = profile.id,
-                            displayName = profile.fullName,
-                            imageUrl = profile.avatarUrl,
-                            size = 96.dp,
-                            modifier = Modifier.clickable { onProfileClick(profile.id) }
-                        )
+                        Box(
+                            modifier = Modifier
+                                .clickable { onProfileClick(profile.id) }
+                        ) {
+                            AppAvatar(
+                                entityId = profile.id,
+                                displayName = profile.fullName,
+                                imageUrl = profile.avatarUrl,
+                                size = 90.dp,
+                                modifier = Modifier.border(2.dp, OrangePrimary, CircleShape)
+                            )
+                        }
 
                         Spacer(modifier = Modifier.width(16.dp))
 
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .padding(top = 10.dp)
                         ) {
                             Text(
                                 text = profile.fullName,
@@ -136,7 +154,7 @@ fun UserMarkerDialog(
                             ConnectionStatus.CONNECTED -> ConnectedGreen
                         }
                         val connectIcon = when (connectionStatus) {
-                            ConnectionStatus.NOT_CONNECTED -> Icons.Default.PersonAdd
+                            ConnectionStatus.NOT_CONNECTED -> Icons.Outlined.PersonAddAlt
                             ConnectionStatus.PENDING -> Icons.Default.AccessTime
                             ConnectionStatus.CONNECTED -> Icons.Default.Check
                         }
@@ -153,10 +171,33 @@ fun UserMarkerDialog(
 
                         Box(
                             modifier = Modifier
-                                .padding(top = 8.dp)
                                 .size(44.dp)
-                                .clip(CircleShape)
-                                .background(connectButtonColor)
+                                .offset(y = (-10).dp)
+                                .shadow(
+                                    elevation = if (connectionStatus == ConnectionStatus.NOT_CONNECTED) 7.dp else 0.dp,
+                                    shape = RoundedCornerShape(15.dp),
+                                    ambientColor = Color(0xFFB94C0A).copy(alpha = 0.25f),
+                                    spotColor = Color(0xFFB94C0A).copy(alpha = 0.35f)
+                                )
+                                .clip(RoundedCornerShape(15.dp))
+                                .background(
+                                    if (connectionStatus == ConnectionStatus.NOT_CONNECTED) {
+                                        Color(0xFFFF7A16)
+                                    } else {
+                                        connectButtonColor
+                                    }
+                                )
+                                .then(
+                                    if (connectionStatus == ConnectionStatus.NOT_CONNECTED) {
+                                        Modifier.border(
+                                            width = 1.dp,
+                                            brush = Brush.verticalGradient(
+                                                listOf(Color.White.copy(alpha = 0.75f), Color(0xFFD94F00))
+                                            ),
+                                            shape = RoundedCornerShape(15.dp)
+                                        )
+                                    } else Modifier
+                                )
                                 .then(
                                     if (connectionStatus == ConnectionStatus.NOT_CONNECTED) {
                                         Modifier.clickable { onAddFriendClick() }
@@ -168,7 +209,7 @@ fun UserMarkerDialog(
                                 imageVector = connectIcon,
                                 contentDescription = connectDescription,
                                 tint = connectIconColor,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(25.dp)
                             )
                         }
                     }
@@ -222,7 +263,7 @@ private fun AchievementSection(
                         displayName = badge.title,
                         imageUrl = badge.iconUrl,
                         size = 30.dp,
-                        honorType = AvatarHonorType.BADGE
+                        honorType = com.example.campusconnect.core.components.AvatarHonorType.BADGE
                     )
                 }
             }
@@ -249,19 +290,17 @@ private fun AchievementSection(
                         entityId = medal.honorId,
                         displayName = medal.title,
                         size = 34.dp,
-                        honorType = medal.type.toAvatarHonorType()
+                        honorType = when (medal.type) {
+                            HonorType.BADGE -> com.example.campusconnect.core.components.AvatarHonorType.BADGE
+                            HonorType.GOLD -> com.example.campusconnect.core.components.AvatarHonorType.GOLD
+                            HonorType.SILVER -> com.example.campusconnect.core.components.AvatarHonorType.SILVER
+                            HonorType.BRONZE -> com.example.campusconnect.core.components.AvatarHonorType.BRONZE
+                        }
                     )
                 }
             }
         }
     }
-}
-
-private fun HonorType.toAvatarHonorType(): AvatarHonorType = when (this) {
-    HonorType.BADGE -> AvatarHonorType.BADGE
-    HonorType.GOLD -> AvatarHonorType.GOLD
-    HonorType.SILVER -> AvatarHonorType.SILVER
-    HonorType.BRONZE -> AvatarHonorType.BRONZE
 }
 
 @Composable
@@ -276,8 +315,8 @@ private fun AchievementColumn(
     ) {
         Text(
             text = title,
-            color = TextMuted,
-            fontSize = 11.sp,
+            color = TextDark,
+            fontSize = 14.sp,
             fontWeight = FontWeight.Medium
         )
 
@@ -302,20 +341,32 @@ private fun MutualsPill(
 ) {
     Box(
         modifier = modifier
-            .width(132.dp)
-            .height(44.dp)
-            .clip(RoundedCornerShape(topStart = 13.dp, topEnd = 13.dp))
-            .background(Color.White.copy(alpha = 0.94f)),
-        contentAlignment = Alignment.TopCenter
+            .width(196.dp)
+            .height(64.dp)
+            .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
+            .background(Color(0xFFFFFEFC)),
+        contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = "$count Mutuals",
-            color = TextDark,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 8.dp)
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.offset(y = (-6).dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Groups,
+                contentDescription = null,
+                tint = Color(0xFFE98336),
+                modifier = Modifier.size(24.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "$count Mutuals",
+                color = TextDark,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
 
