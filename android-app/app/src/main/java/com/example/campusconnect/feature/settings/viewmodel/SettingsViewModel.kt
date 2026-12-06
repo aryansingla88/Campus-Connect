@@ -108,10 +108,10 @@ class SettingsViewModel(
         val values = mapOf(
             VisibilityFieldId.PHONE_NUMBER to (response.showPhone ?: false),
             VisibilityFieldId.SOCIAL_LINKS to (response.showSocials ?: true),
-            VisibilityFieldId.HOMETOWN to (response.showHometown ?: false),
-            VisibilityFieldId.GENDER to (response.showGender ?: false),
+            VisibilityFieldId.HOMETOWN to (response.showHometown ?: true),
+            VisibilityFieldId.GENDER to (response.showGender ?: true),
             VisibilityFieldId.AGE to (response.showAge ?: false),
-            VisibilityFieldId.HONORS_ACHIEVEMENTS to (response.showHonor ?: false)
+            VisibilityFieldId.HONORS_ACHIEVEMENTS to (response.showHonor ?: true)
         )
         visibilityToggles.indices.forEach { index ->
             val toggle = visibilityToggles[index]
@@ -157,9 +157,9 @@ class SettingsViewModel(
 
     // --- Location Visibility + Select Clubs (chained bottom sheets) -----------------
     val locationOptions: List<LocationVisibilityOption> = LocationVisibilityDefaults.options()
-    var selectedLocationOption by mutableStateOf(LocationVisibilityId.PUBLIC)
+    var selectedLocationOption by mutableStateOf(LocationVisibilityId.CONNECTIONS_ONLY)
         private set
-    private var visibleLocationOption by mutableStateOf(LocationVisibilityId.PUBLIC)
+    private var visibleLocationOption by mutableStateOf(LocationVisibilityId.CONNECTIONS_ONLY)
     private var visibleLocationValue by mutableStateOf<VisibilitySelectionValue?>(null)
     var locationSheetKey by mutableIntStateOf(0)
         private set

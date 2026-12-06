@@ -37,7 +37,8 @@ public final class AccountRolePolicy {
         if ("GET".equals(method)) {
             // Keep this list explicit. New metadata routes must not become public
             // merely because they share a URL prefix with an existing endpoint.
-            return isPublicCourseMetadataPath(path)
+            return path.equals("/app/version")
+                    || isPublicCourseMetadataPath(path)
                     || path.equals("/metadata/hostels")
                     || isProfileUpload(path);
         }

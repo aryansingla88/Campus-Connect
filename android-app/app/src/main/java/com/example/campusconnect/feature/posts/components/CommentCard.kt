@@ -1,5 +1,6 @@
 package com.example.campusconnect.feature.posts.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,12 +57,12 @@ import com.example.campusconnect.core.components.AppAvatar
 private val CommentAvatarSize = 34.dp
 private val CommentHorizontalInset = 16.dp
 private val CommentVerticalInset = 6.dp
-private val CommentContentSpacing = 4.dp
+private val CommentContentSpacing = 1.dp
 private val CommentAuthorGap = 10.dp
 private val CommentMenuTouchSize = 48.dp
 private val CommentConnectorStroke = 1.dp
 private val CommentConnectorColor = Color(0xFFD8D8D8)
-
+private val CommentBoxColor = Color(0xFFF3F4F8)
 @Composable
 fun CommentCard(
     comment: Comment,
@@ -243,7 +244,11 @@ fun CommentCard(
                     Text(
                         text = comment.body,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = LabelColor
+                        color = LabelColor,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(CommentBoxColor)
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
                     )
                 }
 

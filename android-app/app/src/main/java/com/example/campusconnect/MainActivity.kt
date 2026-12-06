@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.example.campusconnect.core.ui.navigation.AppNavHost
+import com.example.campusconnect.feature.appupdate.ui.AppUpdateGate
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -14,7 +15,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-            AppNavHost()
+            AppUpdateGate {
+                AppNavHost()
+            }
         }
     }
 }

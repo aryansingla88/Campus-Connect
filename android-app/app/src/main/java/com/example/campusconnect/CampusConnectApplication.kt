@@ -7,10 +7,12 @@ import coil.ImageLoader
 import coil.ImageLoaderFactory
 import com.example.campusconnect.core.location.TrackingModePreferences
 import com.example.campusconnect.core.network.ApiConfig
+import com.example.campusconnect.core.network.GlobalNetworkErrorManager
 import com.example.campusconnect.core.network.RefreshAuthenticator
 import com.example.campusconnect.core.session.SessionManager
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
+import java.io.IOException
 
 class CampusConnectApplication : Application(), ImageLoaderFactory {
 
@@ -70,7 +72,18 @@ class CampusConnectApplication : Application(), ImageLoaderFactory {
                         .build()
                 } ?: request
 
-                chain.proceed(authenticatedRequest)
+                try {
+                    val response = chain.proceed(authenticatedRequest)
+                    if (targetsBackend) {
+                        GlobalNetworkErrorManager.onBackendReachable()
+                    }
+                    response
+                } catch (exception: IOException) {
+                    if (targetsBackend && !chain.call().isCanceled()) {
+                        GlobalNetworkErrorManager.show()
+                    }
+                    throw exception
+                }
             }
             .authenticator(RefreshAuthenticator())
             .build()

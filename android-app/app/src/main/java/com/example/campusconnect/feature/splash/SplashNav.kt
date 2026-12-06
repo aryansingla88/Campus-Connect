@@ -16,10 +16,8 @@ fun NavGraphBuilder.splashNav(
 
         SplashScreen(
             onNavigateToOfflineFallback = {
-                navController.navigate("offline_fallback") {
-                    popUpTo(SPLASH_ROUTE) { inclusive = true }
-                    launchSingleTop = true
-                }
+                // GlobalNetworkErrorManager displays the app-wide recovery screen.
+                // Keep Splash mounted underneath so retry can continue its existing flow.
             },
 
             onNavigateToHome = {

@@ -1,8 +1,17 @@
 package com.example.campusconnect.feature.posts.navigation
 
 import android.net.Uri
-import androidx.compose.runtime.collectAsState
+import android.content.Intent
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
+import com.example.campusconnect.core.network.RetrofitClient
+import com.example.campusconnect.feature.registrations.ui.components.FlowLoadingScreen
+import com.example.campusconnect.feature.registrations.ui.components.EventRegistrationNoticeDialog
+import androidx.compose.runtime.collectAsState
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
@@ -22,6 +31,7 @@ const val USER_POSTS_ROUTE = "posts/user/{userId}"
 const val POST_DETAIL_ROUTE = "post_detail/{postId}/{postType}"
 const val CREATE_POST_ROUTE = "create_post/{postType}?visibilityScope={visibilityScope}&visibilityValue={visibilityValue}&initialEventId={initialEventId}"
 private const val EDIT_POST_ROUTE = "edit_post/{postId}"
+private const val REGISTRATION_BOOTSTRAP_ROUTE = "registration_bootstrap/{eventId}"
 
 private const val CREATE_POST_ROUTE_BASE = "create_post"
 private const val POST_REFRESH_KEY = "post_refresh"
@@ -47,6 +57,101 @@ fun NavGraphBuilder.postNav(navController: NavController) {
         navController = navController,
         profileUserIdArgument = "userId"
     )
+
+    composable(
+        route = REGISTRATION_BOOTSTRAP_ROUTE,
+        arguments = listOf(navArgument("eventId") { type = NavType.IntType }),
+    ) { backStackEntry ->
+        val eventId = backStackEntry.arguments?.getInt("eventId") ?: return@composable
+        val context = LocalContext.current
+        var notice by remember(backStackEntry) { mutableStateOf<Pair<String, String>?>(null) }
+        var requestFinished by remember(backStackEntry) { mutableStateOf(false) }
+
+        LaunchedEffect(eventId) {
+            runCatching { RetrofitClient.mapApi.getRegistrationBootstrap(eventId) }
+                .fold(
+                    onSuccess = { response ->
+                        if (!response.success || response.data == null) {
+                            notice = "Unable to open registration" to
+                                (response.message ?: "We couldn't load this event's registration options. Please try again.")
+                            requestFinished = true
+                        } else {
+                            when (response.data.registrationType.trim().uppercase()) {
+                                "THROUGH_APP" -> {
+                                    runCatching { RetrofitClient.registrationApi.getParticipantRegistration(eventId) }
+                                        .fold(
+                                            onSuccess = { existingResponse ->
+                                                val existing = existingResponse.body()
+                                                if (!existingResponse.isSuccessful || existing?.success != true || existing.data == null) {
+                                                    notice = "Unable to load registration" to
+                                                        (existing?.message ?: "We couldn't check your existing registration. Please try again.")
+                                                    requestFinished = true
+                                                } else {
+                                                    val registration = existing.data
+                                                    val destination = if (registration.registrationId != null && registration.canResume != true) {
+                                                        "existing_registration_success/$eventId"
+                                                    } else {
+                                                        "user_registration/$eventId"
+                                                    }
+                                                    navController.popBackStack()
+                                                    navController.navigate(destination)
+                                                }
+                                            },
+                                            onFailure = { error ->
+                                                notice = "Unable to load registration" to
+                                                    (error.message ?: "We couldn't check your existing registration. Please try again.")
+                                                requestFinished = true
+                                            },
+                                        )
+                                }
+                                "THROUGH_LINK" -> {
+                                    val link = response.data.registrationLink?.trim().orEmpty()
+                                    if (link.startsWith("https://", true) || link.startsWith("http://", true)) {
+                                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }
+                                            .onFailure {
+                                                notice = "Unable to open registration" to "We couldn't open the external registration link. Please try again."
+                                                requestFinished = true
+                                            }
+                                        if (notice == null) navController.popBackStack()
+                                    } else {
+                                        notice = "Registration link unavailable" to "The host hasn't provided a valid external registration link."
+                                        requestFinished = true
+                                    }
+                                }
+                                "NONE" -> {
+                                    notice = "Open Entry" to "This event has open entry. No registration is required."
+                                    requestFinished = true
+                                }
+                                else -> {
+                                    notice = "Unable to open registration" to "This event has an unsupported registration type. Please contact the event host."
+                                    requestFinished = true
+                                }
+                            }
+                        }
+                    },
+                    onFailure = { error ->
+                        notice = "Unable to open registration" to
+                            (error.message ?: "We couldn't load this event's registration options. Please try again.")
+                        requestFinished = true
+                    },
+                )
+        }
+
+        FlowLoadingScreen(
+            step = 1,
+            onBack = { navController.popBackStack() },
+            onExitModule = { navController.popBackStack() },
+            title = "Event Registration",
+            loadingLabel = "Checking registration options",
+        )
+        if (requestFinished && notice != null) {
+            EventRegistrationNoticeDialog(
+                title = notice!!.first,
+                message = notice!!.second,
+                onDismiss = { navController.popBackStack() },
+            )
+        }
+    }
 
     composable(
         route = CREATE_POST_ROUTE,
@@ -173,6 +278,9 @@ private fun NavGraphBuilder.feedDestination(
         val refreshTrigger by backStackEntry.savedStateHandle
             .getStateFlow(POST_REFRESH_KEY, 0)
             .collectAsState()
+        val registrationClosed by backStackEntry.savedStateHandle
+            .getStateFlow(com.example.campusconnect.feature.map.REGISTRATION_CLOSED_RESULT_KEY, false)
+            .collectAsState()
 
         GeneralFeedScreen(
             initialTab = initialTab,
@@ -189,10 +297,19 @@ private fun NavGraphBuilder.feedDestination(
                 )
             },
             onRegisterEventClick = { eventId ->
-                navController.navigate("user_registration/$eventId")
+                navController.navigate("registration_bootstrap/$eventId")
             },
             onEditPostClick = { postId -> navController.navigate("edit_post/$postId") },
             onUserProfileClick = { userId -> navController.navigateToUserProfile(userId) }
         )
+        if (registrationClosed) {
+            EventRegistrationNoticeDialog(
+                title = "Registration Closed",
+                message = "Registration for this event has ended. You can no longer register.",
+                onDismiss = {
+                    backStackEntry.savedStateHandle[com.example.campusconnect.feature.map.REGISTRATION_CLOSED_RESULT_KEY] = false
+                },
+            )
+        }
     }
 }

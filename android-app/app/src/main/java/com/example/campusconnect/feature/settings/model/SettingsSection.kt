@@ -155,36 +155,6 @@ object SettingsContent {
         ),
 
         SettingsSection(
-            title = "Support",
-            items = listOf(
-                SettingsItem(
-                    id = SettingsItemId.HELP_FAQ,
-                    title = "Help & FAQ",
-                    subtitle = "Find answers to common questions",
-                    icon = Icons.Outlined.HelpOutline,
-                    iconTint = IconOrange,
-                    iconBackground = IconOrangeBg
-                ),
-                SettingsItem(
-                    id = SettingsItemId.CONTACT_US,
-                    title = "Contact Us",
-                    subtitle = "Get in touch with the team",
-                    icon = Icons.Outlined.MailOutline,
-                    iconTint = IconBlue,
-                    iconBackground = IconBlueBg
-                ),
-                SettingsItem(
-                    id = SettingsItemId.TERMS_POLICIES,
-                    title = "Terms & Policies",
-                    subtitle = "Read our terms, privacy policy and guidelines",
-                    icon = Icons.Outlined.Description,
-                    iconTint = IconPurple,
-                    iconBackground = IconPurpleBg
-                )
-            )
-        ),
-
-        SettingsSection(
             title = "About",
             items = listOf(
                 SettingsItem(
@@ -193,7 +163,8 @@ object SettingsContent {
                     subtitle = "App version, acknowledgements and more",
                     icon = Icons.Outlined.Info,
                     iconTint = IconBlue,
-                    iconBackground = IconBlueBg
+                    iconBackground = IconBlueBg,
+                    enabled = false
                 )
             )
         )

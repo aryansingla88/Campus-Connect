@@ -126,7 +126,7 @@ private fun VoteButton(
     onClick: () -> Unit
 ) {
     val shape = RoundedCornerShape(50)
-    val active = enabled && selected
+    val active = selected
     val activeColor = if (active) OrangePrimary else VoteIdleColor
 
     Box(

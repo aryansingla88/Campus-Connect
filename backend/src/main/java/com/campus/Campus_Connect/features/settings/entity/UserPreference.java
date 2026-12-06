@@ -36,11 +36,11 @@ public class UserPreference {
 
     @Column(name = "show_hometown", nullable = false)
     @Builder.Default
-    private Boolean showHometown = false;
+    private Boolean showHometown = true;
 
     @Column(name = "show_gender", nullable = false)
     @Builder.Default
-    private Boolean showGender = false;
+    private Boolean showGender = true;
 
     @Column(name = "show_age", nullable = false)
     @Builder.Default
@@ -48,7 +48,7 @@ public class UserPreference {
 
     @Column(name = "show_honor", nullable = false)
     @Builder.Default
-    private Boolean showHonor = false;
+    private Boolean showHonor = true;
 
     @Column(name = "show_presence", nullable = false)
     @Builder.Default

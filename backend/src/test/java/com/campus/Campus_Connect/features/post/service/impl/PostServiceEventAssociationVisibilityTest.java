@@ -17,7 +17,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
-
+import com.campus.Campus_Connect.features.post.repository.PostTagRepository;
+import com.campus.Campus_Connect.features.post.repository.PostVoteRepository;
+import com.campus.Campus_Connect.features.club.repository.ClubRepository;
+import com.campus.Campus_Connect.features.post.security.PostVisibilityAccessService;
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.util.HashSet;
@@ -70,20 +73,24 @@ class PostServiceEventAssociationVisibilityTest {
         );
 
         postService = new PostServiceImpl(
-                null,
-                postRepository,
-                null,
-                commentRepository,
-                null,
-                categoryRepository,
-                null,
-                new PostMapper(),
-                null,
+                null,                  // MediaStorageService
+                postRepository,        // PostRepository
+                null,                  // PostTagRepository
+                commentRepository,     // CommentRepository
+                null,                  // PostVoteRepository
+                categoryRepository,    // EventCategoryRepository
+                null,                  // EventMapper
+                null,                  // ClubRepository
+                new PostMapper(),      // PostMapper
+                null,                  // PostVisibilityAccessService
                 new com.campus.Campus_Connect.features.honor.service.BadgeEvaluatorService(
-                        null, null, null, null, null, null, null, null, null) {
+                        null, null, null, null, null, null, null, null, null
+                ) {
                     @Override
-                    public void evaluateCurrentStatistic(Integer userId,
-                            com.campus.Campus_Connect.features.honor.enums.StatisticType statisticType) { }
+                    public void evaluateCurrentStatistic(
+                            Integer userId,
+                            com.campus.Campus_Connect.features.honor.enums.StatisticType statisticType
+                    ) {}
                 }
         );
         EntityManager entityManager = proxy(

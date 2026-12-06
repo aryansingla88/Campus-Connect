@@ -23,6 +23,7 @@ import com.campus.Campus_Connect.features.club.repository.ClubRepository;
 import com.campus.Campus_Connect.features.registration.repository.EventRegistrationRepository;
 import com.campus.Campus_Connect.features.map.dto.response.EventMarkerResponse;
 import com.campus.Campus_Connect.features.map.dto.response.EventPreviewResponse;
+import com.campus.Campus_Connect.features.map.dto.response.RegistrationBootstrapResponse;
 import com.campus.Campus_Connect.features.profile.entity.UserProfile;
 import com.campus.Campus_Connect.features.profile.repository.UserProfileRepository;
 import lombok.RequiredArgsConstructor;
@@ -51,6 +52,27 @@ public class MapEventService {
     // ---------------------------------------------------------
     // Get Event Preview for Map Card (Poster & Detail View)
     // ---------------------------------------------------------
+
+    public ApiResponse<RegistrationBootstrapResponse> getRegistrationBootstrap(Integer eventId) {
+        VisibilityContext context = visibilityContextResolver.resolveCurrentViewer();
+        Event event = eventRepository.findOne(
+                        discoverableEventsTo(context)
+                                .and((root, query, builder) -> builder.equal(root.get("id"), eventId)))
+                .filter(this::hasDiscoverableLifecycleState)
+                .orElseThrow(() -> new ResourceNotFoundException("Event not found."));
+
+        RegistrationType type = event.getRegistrationType() != null
+                ? event.getRegistrationType()
+                : RegistrationType.NONE;
+        String link = type == RegistrationType.THROUGH_LINK ? event.getRegistrationLink() : null;
+        return ApiResponse.success(
+                RegistrationBootstrapResponse.builder()
+                        .registrationType(type)
+                        .registrationLink(link)
+                        .build(),
+                "Registration options fetched successfully."
+        );
+    }
 
     public ApiResponse<EventPreviewResponse> getEventPreview(Integer eventId) {
         VisibilityContext context = visibilityContextResolver.resolveCurrentViewer();

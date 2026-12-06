@@ -64,7 +64,7 @@ object ProfileVisibilityDefaults {
             icon = Icons.Outlined.Home,
             iconTint = IconBlue,
             iconBackground = IconBlueBg,
-            isOn = false
+            isOn = true
         ),
         VisibilityToggle(
             id = VisibilityFieldId.GENDER,
@@ -73,7 +73,7 @@ object ProfileVisibilityDefaults {
             icon = Icons.Outlined.Wc,
             iconTint = IconTeal,
             iconBackground = IconTealBg,
-            isOn = false
+            isOn = true
         ),
         VisibilityToggle(
             id = VisibilityFieldId.AGE,
@@ -91,7 +91,7 @@ object ProfileVisibilityDefaults {
             icon = Icons.Outlined.WorkspacePremium,
             iconTint = IconOrange,
             iconBackground = IconOrangeBg,
-            isOn = false
+            isOn = true
         )
     )
 }

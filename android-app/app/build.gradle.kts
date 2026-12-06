@@ -28,8 +28,8 @@ android {
         versionName = "1.0"
 
         val configuredApiBaseUrl = (
-            localProperties.getProperty("API_BASE_URL")
-                ?: "http://10.246.194.121:8000/"
+                localProperties.getProperty("API_BASE_URL")
+                    ?: "https://api.campusconnect4u.in/"
             ).trim()
         val apiBaseUrl = configuredApiBaseUrl.let { url ->
             if (url.endsWith("/")) url else "$url/"
