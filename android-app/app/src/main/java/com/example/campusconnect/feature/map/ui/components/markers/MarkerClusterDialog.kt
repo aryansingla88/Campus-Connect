@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import com.example.campusconnect.feature.map.model.EventMarkerData
 import com.example.campusconnect.feature.map.model.MapMarker
 import com.example.campusconnect.feature.map.model.PoiMarkerData
+import com.example.campusconnect.feature.map.model.UserMarkerData
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -40,7 +41,12 @@ internal fun MarkerClusterDialog(
     onMarkerClick: (MapMarker) -> Unit
 ) {
     val isPoiCluster = markers.firstOrNull() is PoiMarkerData
-    val title = if (isPoiCluster) "Nearby places" else "Nearby events"
+    val isUserCluster = markers.firstOrNull() is UserMarkerData
+    val title = when {
+        isPoiCluster -> "Nearby places"
+        isUserCluster -> "Nearby users"
+        else -> "Nearby events"
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -83,7 +89,11 @@ internal fun MarkerClusterDialog(
                         Icon(
                             imageVector = Icons.Default.LocationOn,
                             contentDescription = null,
-                            tint = if (marker is PoiMarkerData) Color(0xFF66BB6A) else Color(0xFFE63100),
+                            tint = when (marker) {
+                                is PoiMarkerData -> Color(0xFF66BB6A)
+                                is UserMarkerData -> Color(0xFFE83E8C)
+                                else -> Color(0xFFE63100)
+                            },
                             modifier = Modifier.size(22.dp)
                         )
                         Column(modifier = Modifier.weight(1f)) {
