@@ -18,10 +18,8 @@ fun NavGraphBuilder.authNav(
         LoginScreen(
 
             onServerUnavailable = {
-                navController.navigate("offline_fallback") {
-                    popUpTo("login") { inclusive = true }
-                    launchSingleTop = true
-                }
+                // GlobalNetworkErrorManager displays the app-wide recovery screen.
+                // Keep Login mounted underneath so retry does not lose the current route.
             },
 
             onLoginSuccess = {

@@ -19,6 +19,7 @@ import com.example.campusconnect.feature.registrations.model.SubmissionContext
 import com.example.campusconnect.feature.registrations.ui.mapper.toParticipantQuestionUiModel
 import com.example.campusconnect.feature.registrations.ui.screens.*
 import com.example.campusconnect.feature.registrations.ui.components.FlowLoadingScreen
+import com.example.campusconnect.feature.registrations.ui.components.EventRegistrationNoticeDialog
 import com.example.campusconnect.feature.registrations.ui.components.SubmittingRegistrationScreen
 import com.example.campusconnect.feature.registrations.viewmodel.CreateState
 import com.example.campusconnect.feature.registrations.viewmodel.ParticipantRegistrationViewModel
@@ -130,9 +131,21 @@ fun UserRegistrationFlow(
     BackHandler { if (!viewModel.back()) onExit() }
 
     val draft = (state.create as? CreateState.Ready)?.draft
+
+// Cache failures locally so Kotlin can safely smart-cast them.
+    val createFailure = state.create as? CreateState.Failed
+    val submissionFailure = submissionState.phase as? SubmitPhase.LoadFailed
+
     val registrationClosed =
-        (state.create as? CreateState.Failed)?.message.isRegistrationClosedMessage() ||
-            (submissionState.phase as? SubmitPhase.LoadFailed)?.message.isRegistrationClosedMessage()
+        createFailure?.message.isRegistrationClosedMessage() ||
+                submissionFailure?.message.isRegistrationClosedMessage()
+
+    val flowError = when {
+        registrationClosed -> null
+        createFailure != null -> createFailure.message
+        submissionFailure != null -> submissionFailure.message
+        else -> null
+    }
 
     Crossfade(targetState = if (state.step == UserRegistrationStep.SUBMISSION) UserRegistrationStep.SUBMISSION else state.step, label = "userRegistrationStep") { step ->
         when {
@@ -301,6 +314,14 @@ fun UserRegistrationFlow(
                 },
             )
         }
+    }
+
+    if (flowError != null) {
+        EventRegistrationNoticeDialog(
+            title = "Unable to continue registration",
+            message = flowError,
+            onDismiss = onExit,
+        )
     }
 }
 

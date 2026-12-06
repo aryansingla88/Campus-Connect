@@ -96,7 +96,12 @@ public class EventMapper {
                 .basePriorityLevel(request.getPriority())
 
                 // defaults
-                .approvalStatus(ApprovalStatus.PENDING)
+                // Approval workflow is required only for in-app registration
+                .approvalStatus(
+                        request.getRegistrationType() == RegistrationType.THROUGH_APP
+                                ? ApprovalStatus.PENDING
+                                : ApprovalStatus.VERIFIED
+                )
                 .eventState(EventState.UPCOMING)
 
                 .build();

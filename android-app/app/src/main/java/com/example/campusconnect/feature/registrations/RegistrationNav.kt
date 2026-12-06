@@ -24,6 +24,9 @@ import com.example.campusconnect.feature.registrations.model.UserRegistrationSte
 import com.example.campusconnect.feature.registrations.model.RegistrationResponseItem
 import com.example.campusconnect.feature.registrations.model.RegistrationResponseType
 import com.example.campusconnect.feature.registrations.model.RegistrationResponseStatus
+import com.example.campusconnect.feature.registrations.model.SubmissionReceipt
+import com.example.campusconnect.feature.registrations.ui.screens.RegistrationSuccessScreen
+import com.example.campusconnect.core.network.RetrofitClient
 import com.example.campusconnect.feature.registrations.viewmodel.PortalState
 import com.example.campusconnect.feature.registrations.ui.screens.TeamPortalScreen
 import com.example.campusconnect.feature.registrations.ui.screens.RegistrationResponseDetailScreen
@@ -59,6 +62,72 @@ fun NavGraphBuilder.RegistrationNav(
             navController = navController,
             viewModel = registrationViewModel,
         )
+    }
+
+    // Existing submitted registration: reuse the standard success screen and its actions.
+    composable(
+        route = "existing_registration_success/{eventId}",
+        arguments = listOf(navArgument("eventId") { type = NavType.IntType }),
+    ) { backStackEntry ->
+        val eventId = backStackEntry.arguments?.getInt("eventId") ?: return@composable
+        var loading by remember(backStackEntry) { mutableStateOf(true) }
+        var error by remember(backStackEntry) { mutableStateOf<String?>(null) }
+        var receipt by remember(backStackEntry) { mutableStateOf<SubmissionReceipt?>(null) }
+        var hasTeam by remember(backStackEntry) { mutableStateOf(false) }
+
+        LaunchedEffect(eventId) {
+            runCatching { RetrofitClient.registrationApi.getParticipantRegistration(eventId) }
+                .fold(
+                    onSuccess = { response ->
+                        val body = response.body()
+                        val data = body?.data
+                        if (response.isSuccessful && body?.success == true && data?.registrationId != null && data.canResume != true) {
+                            val displayStatus = when (data.status?.uppercase()) {
+                                "CONFIRMED" -> "Confirmed"
+                                "WAITLISTED" -> "Pending Review"
+                                "REJECTED" -> "Rejected"
+                                else -> data.status ?: "Submitted"
+                            }
+                            receipt = SubmissionReceipt("#${data.registrationId}", displayStatus, data.registrationId)
+                            hasTeam = data.teamId != null
+                        } else {
+                            error = body?.message ?: "Your submitted registration could not be found."
+                        }
+                        loading = false
+                    },
+                    onFailure = { throwable ->
+                        error = throwable.message ?: "Could not load your registration."
+                        loading = false
+                    },
+                )
+        }
+
+        when {
+            loading -> androidx.compose.material3.Surface {
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                    androidx.compose.material3.CircularProgressIndicator()
+                }
+            }
+            error != null -> androidx.compose.material3.Surface {
+                androidx.compose.foundation.layout.Column(
+                    Modifier.fillMaxSize().padding(24.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                ) {
+                    androidx.compose.material3.Text(error!!)
+                    androidx.compose.material3.TextButton(onClick = { navController.popBackStack() }) {
+                        androidx.compose.material3.Text("Back to event")
+                    }
+                }
+            }
+            receipt != null -> RegistrationSuccessScreen(
+                eventName = "Event #$eventId",
+                receipt = receipt!!,
+                onViewRegistration = { navController.navigate("my_registration_detail/$eventId") },
+                onViewTeamPortal = if (hasTeam) ({ navController.navigate("registered_team_portal/$eventId") }) else null,
+                onBackToEvent = { navController.popBackStack() },
+            )
+        }
     }
 
     // Participant's own full response, opened from the event preview Check action.

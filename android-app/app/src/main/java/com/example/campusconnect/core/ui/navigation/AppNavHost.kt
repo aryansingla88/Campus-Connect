@@ -1,6 +1,12 @@
 package com.example.campusconnect.core.ui.navigation
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +28,8 @@ import com.example.campusconnect.feature.settings.SettingsNav
 import com.example.campusconnect.feature.splash.navigation.SPLASH_ROUTE
 import com.example.campusconnect.feature.splash.navigation.splashNav
 import com.example.campusconnect.feature.test.TestScreen2
+import com.example.campusconnect.feature.common.ui.NetworkErrorScreen
+import com.example.campusconnect.core.network.GlobalNetworkErrorManager
 import com.example.campusconnect.feature.map.ui.components.controls.CloudTransitionOverlay
 import com.example.campusconnect.feature.map.ui.components.controls.LocalCloudTransitionState
 import com.example.campusconnect.feature.map.ui.components.controls.rememberCloudTransitionState
@@ -31,6 +39,8 @@ fun AppNavHost() {
 
     val navController = rememberNavController()
     val cloudTransitionState = rememberCloudTransitionState()
+    val showGlobalNetworkError by GlobalNetworkErrorManager.isVisible.collectAsState()
+    val isNetworkRetrying by GlobalNetworkErrorManager.isRetrying.collectAsState()
 
     CompositionLocalProvider(LocalCloudTransitionState provides cloudTransitionState) {
         Box(Modifier.fillMaxSize()) {
@@ -39,9 +49,19 @@ fun AppNavHost() {
                 navController = navController,
                 startDestination = SPLASH_ROUTE
             ) {
-        // Developer entry and the network-unavailable fallback share the same screen.
+        // Developer-only entry remains available; network failures use a dedicated recovery screen.
         composable("test2") { TestScreenRoute(navController, "test2") }
-        composable("offline_fallback") { TestScreenRoute(navController, "offline_fallback") }
+        composable("offline_fallback/{retryRoute}") { entry ->
+            val retryRoute = entry.arguments?.getString("retryRoute") ?: "splash"
+            NetworkErrorScreen(
+                onRetry = {
+                    navController.navigate(retryRoute) {
+                        popUpTo("offline_fallback/{retryRoute}") { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
 
         // ---------------------------------------------------------
         // FEATURE NAV GRAPHS
@@ -74,6 +94,21 @@ fun AppNavHost() {
         SettingsNav(navController)
             }
             CloudTransitionOverlay(cloudTransitionState)
+
+            // App-wide blocking recovery UI. The NavHost remains mounted underneath,
+            // preserving the current destination and its in-memory UI state.
+            AnimatedVisibility(
+                visible = showGlobalNetworkError,
+                enter = fadeIn(animationSpec = tween(durationMillis = 280)),
+                exit = fadeOut(animationSpec = tween(durationMillis = 220))
+            ) {
+                NetworkErrorScreen(
+                    modifier = Modifier.fillMaxSize(),
+                    onRetry = { GlobalNetworkErrorManager.retryConnection() },
+                    blockSystemBack = true,
+                    isRetrying = isNetworkRetrying
+                )
+            }
         }
     }
 }

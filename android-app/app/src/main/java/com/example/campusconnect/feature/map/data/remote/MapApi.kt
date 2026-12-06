@@ -3,6 +3,7 @@ package com.example.campusconnect.feature.map.data.remote
 import com.example.campusconnect.core.network.ApiResponse
 import com.example.campusconnect.feature.map.data.remote.response.EventMarkerResponse
 import com.example.campusconnect.feature.map.data.remote.response.EventPreviewResponse
+import com.example.campusconnect.feature.map.data.remote.response.RegistrationBootstrapResponse
 import com.example.campusconnect.feature.map.data.remote.response.PoiResponse
 //import com.example.campusconnect.feature.map.data.remote.response.ShopResponse
 import com.example.campusconnect.feature.map.data.remote.response.UserMapResponse
@@ -54,6 +55,11 @@ interface MapApi {
 
 
     // Event Marker Card --------------------------------------------------------
+
+    @GET("map/events/{eventId}/registration-bootstrap")
+    suspend fun getRegistrationBootstrap(
+        @Path("eventId") eventId: Int
+    ): ApiResponse<RegistrationBootstrapResponse>
 
     @GET("map/events/{eventId}/preview")
     suspend fun getEventPreview(

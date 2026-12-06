@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class AccountRolePolicyTest {
     @Test
     void authAndMetadataEndpointsArePublic() {
+        assertTrue(AccountRolePolicy.isPublic("GET", "/app/version"));
+        assertFalse(AccountRolePolicy.isPublic("POST", "/app/version"));
         assertTrue(AccountRolePolicy.isPublic("POST", "/auth/login"));
         assertTrue(AccountRolePolicy.isPublic("POST", "/auth/register"));
         assertTrue(AccountRolePolicy.isPublic("POST", "/auth/password-reset/request"));

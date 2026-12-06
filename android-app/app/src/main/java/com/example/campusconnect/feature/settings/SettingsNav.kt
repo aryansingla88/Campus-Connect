@@ -12,6 +12,7 @@ import com.example.campusconnect.feature.profile.ProfileRoutes
 import com.example.campusconnect.feature.settings.model.SettingsItemId
 import com.example.campusconnect.feature.settings.ui.screen.ManageSocialLinksScreen
 import com.example.campusconnect.feature.settings.ui.screen.NotificationsScreen
+import com.example.campusconnect.feature.settings.ui.screen.AboutCampusConnectScreen
 import com.example.campusconnect.feature.settings.ui.screen.ProfileVisibilityScreen
 import com.example.campusconnect.feature.settings.ui.screen.SettingsScreen
 import com.example.campusconnect.feature.settings.viewmodel.SettingsViewModel
@@ -26,6 +27,7 @@ object SettingsRoutes {
     const val PROFILE_VISIBILITY    = "settings/profile_visibility"
     const val MANAGE_SOCIAL_LINKS   = "settings/manage_social_links"
     const val NOTIFICATIONS         = "settings/notifications"
+    const val ABOUT                 = "settings/about"
 
     const val CHANGE_PASSWORD       = "settings/change_password"
 
@@ -41,6 +43,9 @@ object SettingsRoutes {
 
             SettingsItemId.NOTIFICATIONS ->
                 NOTIFICATIONS
+
+            SettingsItemId.ABOUT_APP ->
+                ABOUT
 
             SettingsItemId.CHANGE_PASSWORD ->
                 CHANGE_PASSWORD
@@ -129,6 +134,13 @@ fun NavGraphBuilder.SettingsNav(
                 onBack = { navController.popBackStack() },
                 onSaveChanges = { navController.popBackStack() },
                 vm = sharedSettingsViewModel(navController, backStackEntry)
+            )
+        }
+
+
+        composable(SettingsRoutes.ABOUT) {
+            AboutCampusConnectScreen(
+                onBack = { navController.popBackStack() }
             )
         }
 
