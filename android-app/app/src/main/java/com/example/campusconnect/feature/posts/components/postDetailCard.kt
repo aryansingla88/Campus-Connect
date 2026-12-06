@@ -10,9 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,22 +38,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 
 import com.example.campusconnect.core.components.AppAvatar
 import com.example.campusconnect.core.ui.theme.HintColor
-import com.example.campusconnect.core.ui.theme.OrangeBg
 import com.example.campusconnect.core.ui.theme.OrangeLight
 import com.example.campusconnect.core.ui.theme.OrangePrimary
 import com.example.campusconnect.core.util.formatBackendDateTime
 
 import com.example.campusconnect.feature.posts.models.Post
 import com.example.campusconnect.feature.posts.utils.formatEventClockTime
-import com.example.campusconnect.feature.posts.utils.formatEventDate
+import com.example.campusconnect.feature.posts.utils.formatEventDateWithoutYear
 import com.example.campusconnect.feature.posts.utils.resolvePostImageUrl
 import com.example.campusconnect.feature.posts.utils.formatPostTimestamp
+import kotlinx.coroutines.delay
 
 @Composable
 fun PostDetailCard(
@@ -67,13 +69,30 @@ fun PostDetailCard(
     onAuthorClick: (Int) -> Unit = {}
 ) {
     var showMenu by remember(post.id) { mutableStateOf(false) }
+    var isVisible by remember(post.id) { mutableStateOf(false) }
+    var marqueeEnabled by remember(post.id) { mutableStateOf(false) }
+    val view = LocalView.current
     val isEventPost = post.postType.equals("EVENTS", ignoreCase = true)
+
+    LaunchedEffect(isVisible) {
+        if (isVisible) {
+            delay(2_000)
+            marqueeEnabled = true
+        } else {
+            marqueeEnabled = false
+        }
+    }
 
     ElevatedCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(12.dp)
-            .border(1.dp, Color(0xFFE6E7EA), RoundedCornerShape(24.dp)),
+            .border(1.dp, Color(0xFFE6E7EA), RoundedCornerShape(24.dp))
+            .onGloballyPositioned { coordinates ->
+                val bounds = coordinates.boundsInWindow()
+                val visible = view.height > 0 && bounds.bottom > 0f && bounds.top < view.height.toFloat()
+                if (isVisible != visible) isVisible = visible
+            },
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.elevatedCardColors(
             containerColor = Color.White
@@ -218,8 +237,7 @@ fun PostDetailCard(
 
                 Row(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
+                        .fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     EventInfoCell(
@@ -233,11 +251,10 @@ fun PostDetailCard(
                         },
                         label = "DATE",
                         value = post.eventStartTime
-                            ?.let(::formatEventDate)
+                            ?.let(::formatEventDateWithoutYear)
                             .orEmpty(),
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
+                        modifier = Modifier.weight(1f),
+                        marqueeEnabled = marqueeEnabled
                     )
 
                     EventInfoCell(
@@ -253,9 +270,8 @@ fun PostDetailCard(
                         value = post.eventStartTime
                             ?.let(::formatEventClockTime)
                             .orEmpty(),
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
+                        modifier = Modifier.weight(1f),
+                        marqueeEnabled = marqueeEnabled
                     )
 
                     EventInfoCell(
@@ -267,7 +283,7 @@ fun PostDetailCard(
                                 modifier = Modifier.size(18.dp)
                             )
                         },
-                        label = "MAP",
+                        label = "LOCATION",
                         value = post.eventVenue?.takeIf(String::isNotBlank)
                             ?: listOfNotNull(
                                 post.eventLatitude,
@@ -275,9 +291,8 @@ fun PostDetailCard(
                             ).joinToString(", ").ifBlank {
                                 "Location TBD"
                             },
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
+                        modifier = Modifier.weight(1f),
+                        marqueeEnabled = marqueeEnabled
                     )
                 }
             }
@@ -410,38 +425,6 @@ private fun EventHeader(
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun EventInfoCell(
-    icon: @Composable () -> Unit,
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier
-            .background(OrangeBg, RoundedCornerShape(12.dp))
-            .padding(9.dp),
-        verticalAlignment = Alignment.Top
-    ) {
-        icon()
-
-        Column(Modifier.padding(start = 7.dp)) {
-            Text(
-                label,
-                style = MaterialTheme.typography.labelSmall,
-                color = HintColor
-            )
-
-            Text(
-                value,
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.Black,
-                maxLines = 2
-            )
         }
     }
 }
