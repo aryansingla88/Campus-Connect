@@ -46,6 +46,9 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class AuthService {
 
+    private static final String INVALID_CREDENTIALS_MESSAGE =
+            "Username or password do not match.";
+
     private final UserRepository userRepository;
 
     private final UserProfileRepository userProfileRepository;
@@ -202,9 +205,11 @@ public class AuthService {
         User foundUser = userRepository.findByUsernameOrEmail(
                 request.getIdentifier(),
                 request.getIdentifier()
-        ).orElseThrow(() ->
-                new IllegalArgumentException("Username/Email not found.")
-        );
+        ).orElse(null);
+
+        if (foundUser == null) {
+            return ApiResponse.failure(INVALID_CREDENTIALS_MESSAGE);
+        }
 
 
         boolean isPasswordCorrect = passwordEncoder.matches(
@@ -213,7 +218,7 @@ public class AuthService {
         );
 
         if (!isPasswordCorrect){
-            return ApiResponse.failure("Incorrect password.");
+            return ApiResponse.failure(INVALID_CREDENTIALS_MESSAGE);
         }
 
         if (Boolean.TRUE.equals(foundUser.getIsBanned())) {

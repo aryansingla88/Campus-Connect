@@ -26,17 +26,24 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 data class FeedUiState(
+    //these lists will be populated once the data is fetched from the backend
     val posts: List<Post> = emptyList(),
     val customPosts: List<Post> = emptyList(),
     val eventPosts: List<PostEvent> = emptyList(),
     val tags: List<PostTag> = emptyList(),
+    //tagCounts is a class with id, name, postcount, this list contains the post-tag-counts for each tag.
     val tagCounts: List<PostTagCount>? = null,
+    //This variable isLoadingPosts: Boolean is set to be true by default so that when the general feed screen
+    //loads and apis are being called then circular progress indicator is displayed and
+    // when the loading gets completed then we set isLoadigPosts to be false.
     val isLoadingPosts: Boolean = true,
+    //postsError writes- "failed to load posts" when the backend posts response is failure.
     val postsError: String? = null,
     val isLoadingCustomPosts: Boolean = true,
     val customPostsError: String? = null,
     val isLoadingEvents: Boolean = true,
     val eventsError: String? = null,
+    
     val isLoadingTags: Boolean = true,
     val tagsError: String? = null,
     val isLoadingTagCounts: Boolean = true,
