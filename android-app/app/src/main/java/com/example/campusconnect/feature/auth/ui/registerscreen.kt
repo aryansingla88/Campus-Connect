@@ -3,7 +3,6 @@ package com.example.campusconnect.feature.auth.ui
 import com.example.campusconnect.core.components.FloatingMessageBanner
 
 
-import android.app.DatePickerDialog
 import android.util.Log
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -13,12 +12,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
@@ -30,6 +32,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
@@ -38,7 +41,6 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Email
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.School
@@ -47,15 +49,20 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -84,16 +91,24 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.campusconnect.R
 import com.example.campusconnect.feature.auth.data.credentials.PasswordCredentialStore
 import com.example.campusconnect.feature.auth.viewmodel.RegisterViewModel
+import com.example.campusconnect.core.ui.theme.LabelColor
+import com.example.campusconnect.core.ui.theme.OrangeLight
+import com.example.campusconnect.core.ui.theme.OrangePrimary
+import com.example.campusconnect.core.ui.theme.White
 import kotlinx.coroutines.launch
 import java.util.Calendar
+import java.util.TimeZone
 
 /*
 below structure is called a modifier chain-
@@ -338,11 +353,11 @@ fun RegisterScreen(
                             .clip(registerFieldShape)
                             .background(Color(0xFFFFFCFA))
                             .border(1.dp, Color(0xFFFF7A3D), registerFieldShape)
-                            .padding(horizontal = 14.dp),
+                            .padding(horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Outlined.Email, contentDescription = null, tint = Color(0xFF566074), modifier = Modifier.size(22.dp))
-                        Spacer(Modifier.width(12.dp))
+                        Icon(Icons.Outlined.Email, contentDescription = null, tint = Color(0xFF566074), modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
                         BasicTextField(
                             value = rollNumber,
                             onValueChange = viewModel::onRollNumberChange,
@@ -353,13 +368,29 @@ fun RegisterScreen(
                             textStyle = TextStyle(fontSize = 16.sp, color = Color(0xFF273044)),
                             decorationBox = { innerTextField ->
                                 Box(contentAlignment = Alignment.CenterStart) {
-                                    if (rollNumber.isEmpty()) Text("Email (Roll No.)", color = Color(0xFF687286), fontSize = 16.sp)
+                                    if (rollNumber.isEmpty()) {
+                                        Text(
+                                            text = "Email (Roll No.)",
+                                            color = Color(0xFF687286),
+                                            fontSize = 12.sp,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                     innerTextField()
                                 }
                             }
                         )
                         Box(Modifier.width(1.dp).height(36.dp).background(Color(0xFFD8DCE4)))
-                        Text("@nitkkr.ac.in", color = Color(0xFF273044), fontSize = 13.sp, modifier = Modifier.padding(horizontal = 10.dp))
+                        Text(
+                            text = "@nitkkr.ac.in",
+                            color = Color(0xFF273044),
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 6.dp)
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))
@@ -389,22 +420,33 @@ fun RegisterScreen(
                                 .padding(top = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Outlined.Info, contentDescription = null, tint = Color(0xFFFF6B35), modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
                             Text("Verify Email", color = Color(0xFFFF6B35), fontSize = 14.sp)
                         }
                     } else {
-                        Text(
-                            text = "✓ $rollNumber@nitkkr.ac.in verified",
-                            color = Color(0xFF2E7D32),
-                            fontSize = 13.sp,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = null,
+                                tint = Color(0xFF2E7D32),
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = "Email Verified",
+                                color = Color(0xFF2E7D32),
+                                fontSize = 13.sp
+                            )
+                        }
                         Text(
                             text = if (isStudentAccount == true) "Student account" else "Teacher account",
                             color = Color(0xFF616161),
                             fontSize = 12.sp,
-                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                            textAlign = TextAlign.Center
                         )
                     }
 
@@ -413,11 +455,20 @@ fun RegisterScreen(
                         Box(Modifier.weight(1f).height(1.dp).background(Color(0xFFD7DBE3)))
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = if (emailVerified) "Account Details" else "Account Details  ·  Verify email to unlock",
+                            text = "Account Details",
                             color = Color(0xFF7A8292), fontSize = 12.sp, fontWeight = FontWeight.SemiBold
                         )
                         Spacer(Modifier.width(8.dp))
                         Box(Modifier.weight(1f).height(1.dp).background(Color(0xFFD7DBE3)))
+                    }
+                    if (!emailVerified) {
+                        Text(
+                            text = "Verify email to unlock",
+                            color = Color(0xFF7A8292),
+                            fontSize = 11.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                        )
                     }
                     Spacer(Modifier.height(18.dp))
 
@@ -571,12 +622,12 @@ fun RegisterScreen(
                         Text(
                             text = "Already have an account? ",
                             color = Color(0xFF444444),
-                            fontSize = 12.sp
+                            fontSize = 14.sp
                         )
                         Text(
                             text = "Login",
                             color = Color(0xFFFF6B35),
-                            fontSize = 12.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             /*
                             we can make any text clickable by using modifier
@@ -826,43 +877,137 @@ fun DropdownField(
                 .fillMaxWidth()
         )
 
-        ExposedDropdownMenu(
-
-            expanded = expanded,
-
-            onDismissRequest = {
-                expanded = false
-            }
-
+        MaterialTheme(
+            colorScheme = MaterialTheme.colorScheme.copy(
+                primary = OrangePrimary,
+                onPrimary = White,
+                primaryContainer = OrangeLight,
+                onPrimaryContainer = LabelColor,
+                surface = White,
+                onSurface = LabelColor,
+                surfaceVariant = OrangeLight,
+                onSurfaceVariant = LabelColor,
+                surfaceTint = White
+            )
         ) {
-
-            options.forEach { item ->
-
-                DropdownMenuItem(
-
-                    text = {
-                        Text(item)
-                    },
-
-                    onClick = {
-
-                        onSelected(item)
-
-                        expanded = false
-                    }
-                )
+            ExposedDropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false }
+            ) {
+                options.forEach { item ->
+                    DropdownMenuItem(
+                        text = { Text(item, color = LabelColor) },
+                        onClick = {
+                            onSelected(item)
+                            expanded = false
+                        }
+                    )
+                }
             }
         }
     }
 }
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 fun DobField(
     value: String,
     onDateSelected: (String) -> Unit,
     enabled: Boolean = true
 ) {
-    val context = LocalContext.current
-    val calendar = Calendar.getInstance()
+    var showDatePicker by remember { mutableStateOf(false) }
+    val todayUtc = remember {
+        Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+    }
+    val currentYear = remember {
+        Calendar.getInstance(TimeZone.getTimeZone("UTC")).get(Calendar.YEAR)
+    }
+
+    if (showDatePicker) {
+        val datePickerState = androidx.compose.material3.rememberDatePickerState(
+            initialSelectedDateMillis = parseRegistrationDate(value),
+            yearRange = 1900..currentYear,
+            selectableDates = object : androidx.compose.material3.SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean = utcTimeMillis <= todayUtc
+                override fun isSelectableYear(year: Int): Boolean = year <= currentYear
+            }
+        )
+
+        Dialog(
+            onDismissRequest = { showDatePicker = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            BoxWithConstraints {
+                // Keep the seven-column calendar usable on compact phones while
+                // giving the modal visible side margins on regular and wide screens.
+                val dialogWidth = minOf(maxWidth, maxOf(336.dp, maxWidth * 0.75f), 420.dp)
+                val calendarMaxHeight = (maxHeight - 72.dp).coerceAtLeast(0.dp).coerceAtMost(500.dp)
+
+                Surface(
+                    modifier = Modifier
+                        .width(dialogWidth)
+                        .heightIn(max = maxHeight),
+                    shape = RoundedCornerShape(24.dp),
+                    color = White,
+                    shadowElevation = 8.dp
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        DatePicker(
+                            state = datePickerState,
+                            title = null,
+                            headline = null,
+                            showModeToggle = false,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = calendarMaxHeight),
+                            colors = DatePickerDefaults.colors(
+                                containerColor = White,
+                                weekdayContentColor = LabelColor,
+                                subheadContentColor = LabelColor,
+                                dayContentColor = LabelColor,
+                                selectedDayContainerColor = OrangePrimary,
+                                selectedDayContentColor = White,
+                                todayContentColor = OrangePrimary,
+                                todayDateBorderColor = OrangePrimary,
+                                selectedYearContainerColor = OrangePrimary,
+                                selectedYearContentColor = White
+                            )
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            TextButton(onClick = { showDatePicker = false }) {
+                                Text("Cancel", color = OrangePrimary)
+                            }
+                            TextButton(
+                                onClick = {
+                                    datePickerState.selectedDateMillis?.let { selectedDateMillis ->
+                                        val selectedDate = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+                                            timeInMillis = selectedDateMillis
+                                        }
+                                        onDateSelected(
+                                            "${selectedDate.get(Calendar.DAY_OF_MONTH)}/${selectedDate.get(Calendar.MONTH) + 1}/${selectedDate.get(Calendar.YEAR)}"
+                                        )
+                                    }
+                                    showDatePicker = false
+                                }
+                            ) {
+                                Text("OK", color = OrangePrimary)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     Box(modifier = Modifier.fillMaxWidth()) {
         OutlinedTextField(
@@ -893,21 +1038,22 @@ fun DobField(
                 modifier = Modifier
                     .matchParentSize()
                     .clickable {
-                        DatePickerDialog(
-                            context,
-                            { _, selectedYear, selectedMonth, selectedDay ->
-                                onDateSelected(
-                                    "$selectedDay/${selectedMonth + 1}/$selectedYear"
-                                )
-                            },
-                            calendar.get(Calendar.YEAR),
-                            calendar.get(Calendar.MONTH),
-                            calendar.get(Calendar.DAY_OF_MONTH)
-                        ).apply {
-                            datePicker.maxDate = System.currentTimeMillis()
-                        }.show()
+                        showDatePicker = true
                     }
             )
         }
     }
+}
+
+private fun parseRegistrationDate(value: String): Long? {
+    val parts = value.split('/').mapNotNull(String::toIntOrNull)
+    if (parts.size != 3) return null
+
+    val (day, month, year) = parts
+    return runCatching {
+        Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+            clear()
+            set(year, month - 1, day)
+        }.timeInMillis
+    }.getOrNull()
 }
