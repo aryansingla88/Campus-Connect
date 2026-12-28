@@ -49,3 +49,28 @@ Thumbs.db
 # Codex / Agent instructions
 AGENTS.md
 **/AGENTS.md
+
+# Environment files
+.env*
+!.env.example
+
+# Private keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+*.der
+
+# Application-generated logs
+logs/
+log/
+
+# Android Gradle cache
+android-app/.gradle-cache/
+
+
+# Android release signing keys
+*.jks
+*.keystore
