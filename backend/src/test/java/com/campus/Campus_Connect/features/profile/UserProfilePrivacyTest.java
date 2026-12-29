@@ -14,6 +14,7 @@ import com.campus.Campus_Connect.features.metadata.interest.repo.UserInterestRep
 import com.campus.Campus_Connect.features.profile.dto.response.UserProfileResponse;
 import com.campus.Campus_Connect.features.profile.dto.response.ProfileStatsResponse;
 import com.campus.Campus_Connect.features.profile.controller.UserProfileController;
+import com.campus.Campus_Connect.features.profile.service.ProfileHeaderService;
 import com.campus.Campus_Connect.features.profile.entity.UserProfile;
 import com.campus.Campus_Connect.features.profile.repository.UserProfileRepository;
 import com.campus.Campus_Connect.features.profile.service.UserProfileService;
@@ -31,6 +32,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -60,6 +62,7 @@ class UserProfilePrivacyTest {
     @Mock private ConnectionRepository connectionRepository;
     @Mock private MediaStorageService mediaStorageService;
     @Mock private ConnectionService connectionService;
+    @Spy @InjectMocks private ProfileHeaderService profileHeaderService;
     @InjectMocks private UserProfileService service;
 
     private final User requester = User.builder().id(2).username("requester").build();
@@ -255,14 +258,14 @@ class UserProfilePrivacyTest {
     }
 
     @Test
-    void missingPreferenceDefaultsHideNewFieldsAndPreserveExistingDefaults() {
+    void missingPreferenceDefaultsMatchCurrentMigrationDefaults() {
         UserPreference defaults = UserPreference.builder().build();
         assertFalse(defaults.getShowPhone());
         assertTrue(defaults.getShowSocials());
-        assertFalse(defaults.getShowHometown());
-        assertFalse(defaults.getShowGender());
+        assertTrue(defaults.getShowHometown());
+        assertTrue(defaults.getShowGender());
         assertFalse(defaults.getShowAge());
-        assertFalse(defaults.getShowHonor());
+        assertTrue(defaults.getShowHonor());
     }
 
     @Test

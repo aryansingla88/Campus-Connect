@@ -353,6 +353,12 @@ public class UserRegistrationService {
                 continue;
             }
             if (value.length() > 10000) return ApiResponse.failure("Answer is too long for " + field.getFieldLabel());
+            if (value.startsWith("registration-file:")) {
+                String type = field.getFieldType() == null ? "" : field.getFieldType().toUpperCase();
+                return ApiResponse.failure(type.equals("FILE")
+                        ? "Upload the file using the registration file upload control."
+                        : "File references can only be saved through the file upload endpoint.");
+            }
             String type = field.getFieldType() == null ? "" : field.getFieldType().toUpperCase();
             try {
                 if (type.equals("NUMBER")) new java.math.BigDecimal(value);
@@ -525,6 +531,8 @@ public class UserRegistrationService {
         // and acceptance retain the same lock order.
         TeamRequest observedRequest = teamRequestRepository.findById(requestId).orElse(null);
         if (observedRequest == null) return ApiResponse.failure("Team request not found.");
+        if (!isRequestRecipient(observedRequest, responder))
+            return ApiResponse.failure("You are not allowed to respond to this request.");
 
         EventTeam team = teamRepository.findByIdForUpdate(observedRequest.getTeam().getId()).orElse(null);
         if (team == null) return ApiResponse.failure("Team request is no longer valid.");

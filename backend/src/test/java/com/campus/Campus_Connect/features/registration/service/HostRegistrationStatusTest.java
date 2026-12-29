@@ -10,6 +10,7 @@ import com.campus.Campus_Connect.features.registration.dto.response.Registration
 import com.campus.Campus_Connect.features.registration.entity.EventRegistration;
 import com.campus.Campus_Connect.features.registration.entity.enums.RegistrationStatus;
 import com.campus.Campus_Connect.features.registration.repository.*;
+import com.campus.Campus_Connect.features.honor.service.BadgeEvaluatorService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -34,6 +35,7 @@ class HostRegistrationStatusTest {
     @Mock private RegistrationAnswerRepository answerRepository;
     @Mock private RegistrationFieldRepository fieldRepository;
     @Mock private RegistrationFieldOptionRepository optionRepository;
+    @Mock private BadgeEvaluatorService badgeEvaluatorService;
     @InjectMocks private HostRegistrationService service;
 
     @AfterEach
@@ -63,6 +65,7 @@ class HostRegistrationStatusTest {
         User host = User.builder().id(1).username("host").build();
         Event event = Event.builder().id(3).creator(host).build();
         EventRegistration submitted = EventRegistration.builder().id(19).event(event)
+                .user(User.builder().id(2).username("participant").build())
                 .status(RegistrationStatus.WAITLISTED).build();
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(host, "test"));
         when(eventRepository.findById(3)).thenReturn(Optional.of(event));

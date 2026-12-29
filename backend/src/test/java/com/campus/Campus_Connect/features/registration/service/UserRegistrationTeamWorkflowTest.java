@@ -20,6 +20,7 @@ import com.campus.Campus_Connect.features.registration.entity.enums.Registration
 import com.campus.Campus_Connect.features.registration.entity.enums.TeamRequestInitiator;
 import com.campus.Campus_Connect.features.registration.entity.enums.TeamRequestStatus;
 import com.campus.Campus_Connect.features.registration.repository.*;
+import com.campus.Campus_Connect.features.honor.service.BadgeEvaluatorService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -52,6 +53,7 @@ class UserRegistrationTeamWorkflowTest {
     @Mock private RegistrationFieldOptionRepository optionRepository;
     @Mock private EventTeamRepository teamRepository;
     @Mock private TeamRequestRepository teamRequestRepository;
+    @Mock private BadgeEvaluatorService badgeEvaluatorService;
     @InjectMocks private UserRegistrationService service;
 
     private User participant;

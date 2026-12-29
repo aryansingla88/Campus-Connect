@@ -21,6 +21,7 @@ import com.campus.Campus_Connect.features.post.repository.PostTagRepository;
 import com.campus.Campus_Connect.features.post.repository.PostVoteRepository;
 import com.campus.Campus_Connect.features.club.repository.ClubRepository;
 import com.campus.Campus_Connect.features.post.security.PostVisibilityAccessService;
+import java.time.Instant;
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.util.HashSet;
@@ -46,6 +47,7 @@ class PostServiceEventAssociationVisibilityTest {
                 .id(7)
                 .creator(creator)
                 .title("Campus Event")
+                .startTime(Instant.parse("2030-01-01T10:00:00Z"))
                 .visibilityType(null)
                 .categories(new HashSet<>())
                 .build();
@@ -79,7 +81,7 @@ class PostServiceEventAssociationVisibilityTest {
                 commentRepository,     // CommentRepository
                 null,                  // PostVoteRepository
                 categoryRepository,    // EventCategoryRepository
-                null,                  // EventMapper
+                new com.campus.Campus_Connect.features.event.mapper.EventMapper(), // EventMapper
                 null,                  // ClubRepository
                 new PostMapper(),      // PostMapper
                 null,                  // PostVisibilityAccessService

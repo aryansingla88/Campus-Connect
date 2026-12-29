@@ -16,6 +16,7 @@ import com.campus.Campus_Connect.features.registration.entity.RegistrationField;
 import com.campus.Campus_Connect.features.event.entity.EventTeam;
 import com.campus.Campus_Connect.features.registration.entity.enums.RegistrationStatus;
 import com.campus.Campus_Connect.features.registration.repository.*;
+import com.campus.Campus_Connect.features.honor.service.BadgeEvaluatorService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -41,6 +42,7 @@ class UserRegistrationServiceValidationTest {
     @Mock private RegistrationFieldOptionRepository optionRepository;
     @Mock private EventTeamRepository teamRepository;
     @Mock private EventVisibilityAccessService eventVisibilityAccessService;
+    @Mock private BadgeEvaluatorService badgeEvaluatorService;
     @InjectMocks private UserRegistrationService service;
 
     @AfterEach void clearAuth() { SecurityContextHolder.clearContext(); }

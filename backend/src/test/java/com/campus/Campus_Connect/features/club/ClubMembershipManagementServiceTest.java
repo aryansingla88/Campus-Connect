@@ -16,6 +16,7 @@ import com.campus.Campus_Connect.features.club.entity.enums.ClubMemberStatus;
 import com.campus.Campus_Connect.features.club.repository.ClubMemberRepository;
 import com.campus.Campus_Connect.features.club.repository.ClubRepository;
 import com.campus.Campus_Connect.features.profile.entity.UserProfile;
+import com.campus.Campus_Connect.features.honor.service.BadgeEvaluatorService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,6 +45,7 @@ class ClubMembershipManagementServiceTest {
     @Mock private ClubRepository clubRepository;
     @Mock private ClubMemberRepository clubMemberRepository;
     @Mock private UserRepository userRepository;
+    @Mock private BadgeEvaluatorService badgeEvaluatorService;
     @InjectMocks private ClubService clubService;
 
     private User actingUser;

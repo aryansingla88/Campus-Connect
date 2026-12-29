@@ -10,6 +10,7 @@ import com.campus.Campus_Connect.features.registration.dto.request.CreateTeamJoi
 import com.campus.Campus_Connect.features.registration.dto.request.CreateTeamInvitationRequest;
 import com.campus.Campus_Connect.features.registration.dto.response.TeamRequestResponse;
 import com.campus.Campus_Connect.features.registration.service.UserRegistrationService;
+import com.campus.Campus_Connect.features.registration.service.RegistrationAttachmentService;
 import com.campus.Campus_Connect.features.security.JwtAuthenticationFilter;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +37,7 @@ class UserRegistrationControllerRoutingTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private RequestMappingHandlerMapping handlerMapping;
     @MockBean private UserRegistrationService service;
+    @MockBean private RegistrationAttachmentService registrationAttachmentService;
     @MockBean private JwtAuthenticationFilter jwtAuthenticationFilter;
 
     @Test

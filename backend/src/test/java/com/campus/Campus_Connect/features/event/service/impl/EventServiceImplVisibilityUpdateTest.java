@@ -55,7 +55,7 @@ class EventServiceImplVisibilityUpdateTest {
 
         EventRepository eventRepository = proxy(EventRepository.class, (name, args) -> switch (name) {
             case "findById" -> Optional.of(event);
-            case "save" -> args[0];
+            case "save", "saveAndFlush" -> args[0];
             default -> throw new UnsupportedOperationException(name);
         });
         EventMemberRepository members = proxy(EventMemberRepository.class, (name, args) -> {

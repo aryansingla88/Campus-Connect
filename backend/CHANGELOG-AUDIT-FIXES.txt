@@ -1,0 +1,20 @@
+Campus Connect backend audit fixes
+
+Production fixes:
+- UserRegistrationService.saveAnswers now rejects registration-file: references submitted through the JSON answers endpoint, with field-specific error messages.
+- UserRegistrationService.acceptTeamRequest checks recipient authorization before acquiring team/registration/request write locks.
+
+Test repairs:
+- Added missing BadgeEvaluatorService mocks to club and registration service tests.
+- Added the missing participant user to the host-review fixture.
+- Added the missing EventMapper to the post/event association test and supplied a future event start time.
+- Added saveAndFlush support to the EventRepository test proxy.
+- Added ProfileHeaderService as a real spy with its existing mocked collaborators in profile privacy tests.
+- Added RegistrationAttachmentService mock to the controller MVC test context.
+
+Privacy defaults:
+- Kept entity defaults aligned with V46__update_default_profile_visibility.sql (hometown, gender and honor default true).
+- Updated stale tests to assert the V46 defaults. No migration was changed.
+
+Verification limitation:
+- Maven tests were not rerun in this environment. The Maven Wrapper attempted to download Maven 3.9.12 from repo.maven.apache.org and the download failed. Do not treat the original Surefire reports in target/ as results for these edits.

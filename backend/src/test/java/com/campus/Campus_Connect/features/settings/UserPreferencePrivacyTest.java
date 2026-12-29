@@ -51,10 +51,10 @@ class UserPreferencePrivacyTest {
 
         assertFalse(response.getShowPhone());
         assertTrue(response.getShowSocials());
-        assertFalse(response.getShowHometown());
-        assertFalse(response.getShowGender());
+        assertTrue(response.getShowHometown());
+        assertTrue(response.getShowGender());
         assertFalse(response.getShowAge());
-        assertFalse(response.getShowHonor());
+        assertTrue(response.getShowHonor());
     }
 
     @Test
