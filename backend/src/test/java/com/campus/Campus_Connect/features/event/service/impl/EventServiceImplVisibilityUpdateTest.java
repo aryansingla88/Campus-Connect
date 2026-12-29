@@ -13,6 +13,7 @@ import com.campus.Campus_Connect.features.event.entity.enums.EventMemberRole;
 import com.campus.Campus_Connect.features.event.repository.EventMemberRepository;
 import com.campus.Campus_Connect.features.event.repository.EventRepository;
 import com.campus.Campus_Connect.features.event.security.EventPermissionService;
+import com.campus.Campus_Connect.features.honor.service.BadgeEvaluatorService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -66,7 +67,7 @@ class EventServiceImplVisibilityUpdateTest {
         });
         EventPermissionService permissions = new EventPermissionService(members, null);
         service = new EventServiceImpl(eventRepository, new EventMapper(), members, permissions,
-                null, null, null, null, null, null);
+                null, org.mockito.Mockito.mock(BadgeEvaluatorService.class), null, null, null, null);
     }
 
     @AfterEach

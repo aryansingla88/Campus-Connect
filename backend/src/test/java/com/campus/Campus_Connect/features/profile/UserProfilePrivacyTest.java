@@ -63,7 +63,7 @@ class UserProfilePrivacyTest {
     @Mock private MediaStorageService mediaStorageService;
     @Mock private ConnectionService connectionService;
     @Spy @InjectMocks private ProfileHeaderService profileHeaderService;
-    @InjectMocks private UserProfileService service;
+    private UserProfileService service;
 
     private final User requester = User.builder().id(2).username("requester").build();
 
@@ -71,6 +71,18 @@ class UserProfilePrivacyTest {
     void authenticate() {
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(requester, null, List.of())
+        );
+        service = new UserProfileService(
+                userProfileRepository,
+                courseRepository,
+                hostelRepository,
+                userPreferenceRepository,
+                clubMemberRepository,
+                userHonorRepository,
+                userInterestRepository,
+                connectionRepository,
+                mediaStorageService,
+                profileHeaderService
         );
     }
 

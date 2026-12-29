@@ -53,7 +53,6 @@ class UserRegistrationControllerRoutingTest {
                 "/events/registrations/{registrationId}/team-requests",
                 "/events/teams/{teamId}/invitations",
                 "/events/registrations/team-requests",
-                "/events/teams/{teamId}/requests",
                 "/events/team-requests/{requestId}/accept",
                 "/events/team-requests/{requestId}/reject",
                 "/events/team-requests/{requestId}/cancel",
